@@ -110,6 +110,35 @@ impl Store {
         Ok(None)
     }
 
+    /// Sets the user's own addresses on an account, and finds their answers in
+    /// the events already here (a sync skips objects that did not change).
+    pub fn set_addresses(&mut self, id: &str, addresses: &[String]) -> Result<()> {
+        let tx = self.db.transaction()?;
+        let account: String = tx.query_row("SELECT json FROM accounts WHERE id = ?1", [id], |r| r.get(0))?;
+        let mut account: Account = serde_json::from_str(&account).map_err(bad)?;
+        account.addresses = addresses.to_vec();
+        tx.execute("UPDATE accounts SET json = ?2 WHERE id = ?1", params![id, serde_json::to_string(&account).expect("serializable")])?;
+        let events: Vec<String> = {
+            let mut q = tx.prepare(
+                "SELECT json FROM events WHERE calendar IN (SELECT id FROM calendars WHERE json_extract(json, '$.account') = ?1)",
+            )?;
+            q.query_map([id], |r| r.get(0))?.collect::<Result<_>>()?
+        };
+        for json in events {
+            let mut e: Event = serde_json::from_str(&json).map_err(bad)?;
+            let mut changed = false;
+            for a in &mut e.attendees {
+                let me = addresses.iter().any(|m| m.eq_ignore_ascii_case(&a.email));
+                changed |= a.me != me;
+                a.me = me;
+            }
+            if changed {
+                tx.execute("UPDATE events SET json = ?2 WHERE id = ?1", params![e.id, serde_json::to_string(&e).expect("serializable")])?;
+            }
+        }
+        tx.commit()
+    }
+
     /// Removes an account, its calendars, their events and sync state.
     pub fn delete_account(&mut self, id: &str) -> Result<()> {
         let tx = self.db.transaction()?;

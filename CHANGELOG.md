@@ -2,6 +2,13 @@
 
 The section for a version is its release note on GitHub, and what Calinator shows when you press `U`.
 
+## v0.2.10
+
+- **Answer invites in vdirsyncer folders:** `calinator accounts add vdir FOLDER --email you@example.org` tells Calinator which guest is you, so `i` lists those invites and `y` / `n` / `m` answer them. For a folder you added before, run the same command again with `--email` (thanks @edwinhu).
+- **Zoom:** `=` and `-` show the day and week views with 4, 2 or 1 rows per hour (thanks @clararaubertas).
+- **Fixed:** "Day view starts at" now also applies when you press `t`, switch views or change the setting, not only at startup (thanks @clararaubertas).
+- **Fixed:** with Homebrew on Linux, the reminder service stopped working after an upgrade. If you use it, run `calinator daemon --install` once more after this update (thanks @chenrui333 for the report).
+
 ## v0.2.9
 
 - **Much less CPU:** Calinator redraws only when something changed instead of four times a second, and no longer copies every event to do it. You notice it most with thousands of events (thanks @clararaubertas).

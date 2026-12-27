@@ -638,7 +638,14 @@ fn accounts(db: &Path, args: &[String]) -> Result<()> {
                     ..Default::default()
                 };
                 if let Some(existing) = ctx.store.add_account(&a).map_err(|e| e.to_string())? {
-                    return Err(format!("{existing} is already added"));
+                    if a.addresses.is_empty() {
+                        return Err(format!("{existing} is already added. To set your email addresses for invites, add --email EMAIL"));
+                    }
+                    let accounts = ctx.store.accounts().map_err(|e| e.to_string())?;
+                    let old = accounts.iter().find(|x| x.kind == Kind::Vdir && x.url == a.url).ok_or("no such account")?;
+                    crate::sync::runner::set_addresses(db, &old.id, &a.addresses)?;
+                    println!("{} was already added. Your addresses there are now: {}", plain(&existing), plain(&a.addresses.join(", ")));
+                    return Ok(());
                 }
                 println!("Added {name}: {n} calendar{}. Run calinator sync (or open the app).", if n == 1 { "" } else { "s" });
                 return Ok(());

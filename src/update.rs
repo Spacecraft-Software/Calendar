@@ -129,7 +129,7 @@ pub fn newer(latest: &str, cur: &str) -> bool {
 /// Linux names the program file " (deleted)" once something replaced it while
 /// it runs (another update, or the install script). The new file is at the
 /// same place, and that is the one to replace.
-fn running_file(p: &Path) -> PathBuf {
+pub(crate) fn running_file(p: &Path) -> PathBuf {
     let s = p.to_string_lossy();
     match s.strip_suffix(" (deleted)") {
         Some(real) if !p.exists() => PathBuf::from(real),

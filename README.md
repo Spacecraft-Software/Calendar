@@ -196,7 +196,7 @@ If vdirsyncer already syncs your calendars into a folder, Calinator can use that
 calinator accounts add vdir ~/.calendars --email you@example.org
 ```
 
-Pass `--email` (repeatable) so invites addressed to you are recognized and can be answered with `i` / `y` / `n` / `m`. Each subfolder with `.ics` files (or vdirsyncer's `displayname` / `color` files) is a calendar; folders holding something else are skipped, and one level deeper is searched too (`~/.calendars/fastmail/work`). Calinator writes changes back as `.ics` files; run `vdirsyncer sync` (or its timer) to send them to the server. A file vdirsyncer changed meanwhile is never overwritten: Calinator keeps your version in the conflicts list (`!`).
+Pass `--email` (repeatable) so invites addressed to you are recognized and can be answered with `i` / `y` / `n` / `m`. For a folder you added before, run the same command again with `--email`. Each subfolder with `.ics` files (or vdirsyncer's `displayname` / `color` files) is a calendar; folders holding something else are skipped, and one level deeper is searched too (`~/.calendars/fastmail/work`). Calinator writes changes back as `.ics` files; run `vdirsyncer sync` (or its timer) to send them to the server. A file vdirsyncer changed meanwhile is never overwritten: Calinator keeps your version in the conflicts list (`!`).
 
 ## Status bar (Waybar)
 

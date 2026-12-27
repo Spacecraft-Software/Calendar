@@ -186,6 +186,48 @@ fn invite_flags_configured_addresses_and_rsvp_roundtrips() {
 }
 
 #[test]
+fn email_for_a_folder_already_added_finds_invites_and_keeps_edits() {
+    let dir = temp_dir("later");
+    let vdir = dir.0.join("cals");
+    let db = dir.0.join("cal.db");
+    fs::create_dir_all(vdir.join("work")).unwrap();
+    fs::write(vdir.join("work/invite.ics"), INVITE_ICS).unwrap();
+    fs::write(vdir.join("work/standup.ics"), ICS).unwrap();
+    let add = |extra: &[&str]| {
+        let args: Vec<String> = ["add", "vdir", vdir.to_str().unwrap()].iter().chain(extra).map(|s| s.to_string()).collect();
+        cli::run(&db, "accounts", &args).unwrap()
+    };
+    let sync = |store: &mut Store| {
+        let mut account = store.accounts().unwrap().remove(0);
+        let mut p = provider_for(&account).unwrap();
+        sync_account(store, &mut account, p.as_mut())
+    };
+    add(&[]).unwrap();
+    let mut store = Store::open(&db).unwrap();
+    sync(&mut store);
+    let mut invite = store.group("invite@x").unwrap().remove(0);
+    assert_eq!(invite.my_status(), None);
+    // An edit that still waits for the next sync.
+    invite.title = "Design review, my room".into();
+    store.apply(&Changes::new(vec![invite], vec![])).unwrap();
+
+    add(&["--email", "wrong@example.org"]).unwrap();
+    assert_eq!(store.group("invite@x").unwrap()[0].my_status(), None);
+    add(&["--email", "you@example.org"]).unwrap();
+    assert_eq!(store.accounts().unwrap().len(), 1);
+    assert_eq!(store.accounts().unwrap()[0].addresses, vec!["you@example.org"]);
+    assert_eq!(store.group("invite@x").unwrap()[0].my_status(), Some(Partstat::NeedsAction));
+
+    let r = sync(&mut store);
+    assert!(r.errors.is_empty() && r.conflicts == 0, "{r:?}");
+    assert!(fs::read_to_string(vdir.join("work/invite.ics")).unwrap().contains("SUMMARY:Design review\\, my room"));
+    assert_eq!(store.group("invite@x").unwrap()[0].my_status(), Some(Partstat::NeedsAction));
+    // Without --email the folder is still refused, and the addresses stay.
+    assert!(add(&[]).is_err());
+    assert_eq!(store.accounts().unwrap()[0].addresses, vec!["you@example.org"]);
+}
+
+#[test]
 fn cli_vdir_email_flag_handles_duplicates_forms_and_errors() {
     let dir = temp_dir("flags");
     let vdir1 = dir.0.join("cals1");

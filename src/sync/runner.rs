@@ -61,6 +61,17 @@ pub fn sync_all(db: &Path, only: Option<&str>) -> Result<Outcome, String> {
     Ok(Outcome::Done(out))
 }
 
+/// Sets the user's own addresses on an account. Holds the sync lock, so a
+/// running sync can't write the old ones back.
+pub fn set_addresses(db: &Path, account: &str, addresses: &[String]) -> Result<(), String> {
+    let lock = File::create(lock_path(db)).map_err(|e| format!("lock file: {e}"))?;
+    if lock.try_lock().is_err() {
+        return Err("another Calinator is syncing right now. Try again in a moment".into());
+    }
+    let mut store = Store::open(db).map_err(|e| format!("database: {e}"))?;
+    store.set_addresses(account, addresses).map_err(|e| format!("database: {e}"))
+}
+
 /// The service client for an account, with its secret from the keyring.
 pub fn provider_for(a: &Account) -> Result<Box<dyn Provider>, String> {
     match a.kind {

@@ -3,6 +3,7 @@
 //! `calinator daemon`, a systemd user service, so the bar stays fresh and
 //! reminders show when the app is closed.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
@@ -159,6 +160,16 @@ fn unit_path() -> Option<PathBuf> {
     Some(base.join("systemd/user").join(UNIT))
 }
 
+/// The path the service should start. Package managers like Homebrew put a
+/// link on PATH that points into a folder named after the version, and remove
+/// that folder on upgrade. When the first program of this name on PATH is this
+/// one, its path there keeps working.
+fn lasting_path(exe: PathBuf, path_var: Option<&OsStr>) -> PathBuf {
+    let (Some(name), Ok(real), Some(dirs)) = (exe.file_name(), exe.canonicalize(), path_var) else { return exe };
+    let first = std::env::split_paths(dirs).filter(|d| d.is_absolute()).map(|d| d.join(name)).find(|p| p.is_file());
+    first.filter(|p| p.canonicalize().is_ok_and(|r| r == real)).unwrap_or(exe)
+}
+
 fn unit_text(exe: &Path, db: Option<&Path>) -> String {
     let db_arg = db.map(|d| format!(" --db {}", d.display())).unwrap_or_default();
     format!(
@@ -177,6 +188,7 @@ fn systemctl(args: &[&str]) -> Result<(), String> {
 /// Writes the systemd user unit and starts it. `db` only when not the default.
 pub fn install(db: Option<&Path>) -> Result<String, String> {
     let exe = std::env::current_exe().map_err(|e| format!("can't find this program: {e}"))?;
+    let exe = lasting_path(crate::update::running_file(&exe), std::env::var_os("PATH").as_deref());
     let path = unit_path().ok_or("HOME is not set")?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -200,6 +212,28 @@ pub fn uninstall() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn service_path_survives_a_package_upgrade() {
+        let root = std::env::temp_dir().join(format!("calinator-lasting-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (cellar, bin, other) = (root.join("Cellar/calinator/0.2.8/bin"), root.join("bin"), root.join("other"));
+        for d in [&cellar, &bin, &other] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let exe = cellar.join("calinator");
+        std::fs::write(&exe, "program").unwrap();
+        std::os::unix::fs::symlink(&exe, bin.join("calinator")).unwrap();
+        std::fs::write(other.join("calinator"), "another program").unwrap();
+        let on = |dirs: &[&Path]| lasting_path(exe.clone(), Some(&std::env::join_paths(dirs).unwrap()));
+
+        assert_eq!(on(&[&root, &bin]), bin.join("calinator"));
+        // Another calinator comes first, or none is on PATH: name this one.
+        assert_eq!(on(&[&other, &bin]), exe);
+        assert_eq!(on(&[&root]), exe);
+        assert_eq!(lasting_path(exe.clone(), None), exe);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn unit_runs_this_binary_with_custom_db() {
