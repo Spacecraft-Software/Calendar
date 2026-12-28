@@ -30,6 +30,7 @@ Usage:
                                     add a file's events to a calendar
   calinator import webcal://…       subscribe to a calendar link
   calinator sync [--json]           sync every account now
+  calinator conflicts [--json]      edits a server's version replaced
   calinator accounts [--json]       list accounts
   calinator accounts add caldav URL USER     (password on stdin)
   calinator accounts add icloud APPLE_ID     (app password on stdin)
@@ -545,12 +546,23 @@ fn events(db: &Path, args: &[String]) -> Result<()> {
     }
 }
 
+/// How long `calinator sync` waits for another Calinator's sync to end.
+const SYNC_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// `calinator sync`: sync every account now and say what happened.
 fn sync(db: &Path, args: &[String]) -> Result<()> {
     use crate::sync::runner::{Outcome, summary, sync_all};
-    match sync_all(db, None)? {
+    let begun = std::time::Instant::now();
+    let outcome = loop {
+        match sync_all(db, None)? {
+            Outcome::Busy if begun.elapsed() < SYNC_WAIT => std::thread::sleep(std::time::Duration::from_millis(500)),
+            o => break o,
+        }
+    };
+    match outcome {
+        Outcome::NoAccounts if flag(args, "--json") => println!("[]"),
         Outcome::NoAccounts => println!("No online accounts. Add one in the app (@) or with: calinator accounts add"),
-        Outcome::Busy => println!("Another Calinator is syncing right now; try again in a moment."),
+        Outcome::Busy => return Err("another Calinator is still syncing. Try again in a moment".into()),
         Outcome::Done(results) => {
             if flag(args, "--json") {
                 let v: Vec<Value> = results
@@ -571,6 +583,83 @@ fn sync(db: &Path, args: &[String]) -> Result<()> {
             }
         }
     }
+    Ok(())
+}
+
+/// An event as stored (a series once, with its rule), for `conflicts --json`.
+fn event_json(ctx: &Ctx, e: &Event) -> Value {
+    let zone = recur::event_zone(e, ctx.zone);
+    let t = |x: chrono::NaiveDateTime| match e.all_day {
+        true => x.date().to_string(),
+        false => tz::resolve(x, zone).with_timezone(&ctx.zone).to_rfc3339(),
+    };
+    let end = if e.all_day { (e.end - Duration::days(1)).max(e.start) } else { e.end };
+    json!({
+        "title": e.title,
+        "start": t(e.start),
+        "end": t(end),
+        "all_day": e.all_day,
+        "instance_start": e.recurrence_id.map(t),
+        "repeat": e.rrule.as_deref().map(recur::describe),
+        "rrule": e.rrule,
+        "location": Some(&e.location).filter(|s| !s.is_empty()),
+        "description": Some(&e.description).filter(|s| !s.is_empty()),
+        "attendees": e.attendees.iter().map(|a| json!({"email": a.email, "name": a.name, "status": a.status.label(), "me": a.me})).collect::<Vec<_>>(),
+        "reminders_minutes": e.reminders,
+    })
+}
+
+/// Every kept conflict: `yours` was replaced, `current` is in the calendar now.
+fn conflicts_json(ctx: &Ctx) -> Result<Vec<Value>> {
+    let cals = ctx.store.calendars().map_err(|e| e.to_string())?;
+    let versions = |events: &[Event]| events.iter().map(|e| event_json(ctx, e)).collect::<Vec<_>>();
+    let list = ctx.store.conflicts().map_err(|e| e.to_string())?;
+    list.iter()
+        .map(|c| {
+            let current = ctx.store.object(&c.calendar, &c.uid).map_err(|e| e.to_string())?;
+            let cal = cals.iter().find(|x| x.id == c.calendar);
+            Ok(json!({
+                "id": c.id,
+                "uid": c.uid,
+                "calendar": cal.map(|x| &x.name),
+                "calendar_id": c.calendar,
+                "account_id": cal.map(|x| &x.account),
+                "title": c.title,
+                "at": c.at.with_timezone(&ctx.zone).to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+                "note": c.note,
+                "yours": versions(&c.mine),
+                "current": versions(&current),
+            }))
+        })
+        .collect()
+}
+
+fn conflicts(ctx: &Ctx, args: &[String]) -> Result<()> {
+    let list = conflicts_json(ctx)?;
+    if flag(args, "--json") {
+        println!("{}", serde_json::to_string_pretty(&list).unwrap_or_default());
+        return Ok(());
+    }
+    if list.is_empty() {
+        println!("No conflicts.");
+        return Ok(());
+    }
+    let text = |v: &Value| plain(v.as_str().unwrap_or_default());
+    for c in &list {
+        let cal = if c["calendar"].is_null() { "calendar removed".into() } else { text(&c["calendar"]) };
+        println!("{}  ({cal}, {})", text(&c["title"]), text(&c["at"]));
+        println!("  {}", text(&c["note"]));
+        for (label, none) in [("yours", "deleted"), ("current", "not in the calendar")] {
+            let versions = c[label].as_array().map(Vec::as_slice).unwrap_or_default();
+            if versions.is_empty() {
+                println!("  {label:<8} {none}");
+            }
+            for e in versions {
+                println!("  {label:<8} {} – {}  {}", text(&e["start"]), text(&e["end"]), text(&e["title"]));
+            }
+        }
+    }
+    println!("To keep your version or dismiss one: open calinator and press !");
     Ok(())
 }
 
@@ -751,6 +840,7 @@ pub fn run(db: &Path, cmd: &str, args: &[String]) -> Option<Result<()>> {
         "calendars" => Ctx::open(db).and_then(|c| calendars(&c, args)),
         "import" => import(db, args).map(|m| println!("{}", plain(&m))),
         "sync" => sync(db, args),
+        "conflicts" => Ctx::open(db).and_then(|c| conflicts(&c, args)),
         "accounts" => accounts(db, args),
         _ => return None,
     })
@@ -765,6 +855,67 @@ mod tests {
         assert_eq!(plain("Lunch\x1b]0;pwned\x07 \x1b[2J\rTeam"), "Lunch ]0;pwned   [2J Team");
         assert_eq!(plain("Café 🎉 – 3pm"), "Café 🎉 – 3pm");
         assert!(!plain("a\u{9b}31mb\u{7f}").chars().any(char::is_control));
+    }
+
+    #[test]
+    fn conflicts_list_shows_your_version_and_the_current_one() {
+        use crate::model::Calendar;
+        use crate::sync::state::Conflict;
+        let at = |h| NaiveDate::from_ymd_opt(2026, 12, 7).unwrap().and_hms_opt(h, 0, 0).unwrap();
+        let ev = |id: &str, title: &str, h| Event {
+            id: id.into(),
+            uid: "u1".into(),
+            calendar: "c".into(),
+            title: title.into(),
+            start: at(h),
+            end: at(h + 1),
+            tz: "Europe/Berlin".into(),
+            ..Default::default()
+        };
+        let mut store = Store::open_in_memory().unwrap();
+        let work = Calendar {
+            id: "c".into(),
+            name: "Work".into(),
+            color: "#89b4fa".into(),
+            enabled: true,
+            default: false,
+            account: "acc".into(),
+            read_only: false,
+            remote: None,
+        };
+        store.save_calendar(&work).unwrap();
+        // An upload that met a newer copy stores no server version (`theirs`).
+        store.replace_from_server("c", "u1", &[ev("e1", "Standup", 10)]).unwrap();
+        let kept = |id: &str, uid: &str, mine| Conflict {
+            id: id.into(),
+            calendar: "c".into(),
+            uid: uid.into(),
+            title: "Standup".into(),
+            at: Utc::now(),
+            note: "Changed here and on the server.".into(),
+            mine,
+            theirs: vec![],
+        };
+        let holiday = Event { all_day: true, start: at(0), end: at(0) + Duration::days(2), ..ev("e3", "Trip", 0) };
+        store.add_conflict(&kept("k1", "u1", vec![ev("e1", "Standup, my room", 9)])).unwrap();
+        store.add_conflict(&kept("k2", "gone", vec![holiday])).unwrap();
+        store.add_conflict(&kept("k3", "u1", vec![])).unwrap();
+        let ctx = Ctx { store, settings: Settings::default(), zone: chrono_tz::Europe::Berlin };
+
+        let v = conflicts_json(&ctx).unwrap();
+        let by = |id: &str| v.iter().find(|c| c["id"] == id).unwrap();
+        let k1 = by("k1");
+        assert_eq!((k1["calendar"].as_str(), k1["account_id"].as_str()), (Some("Work"), Some("acc")));
+        assert_eq!(k1["yours"][0]["title"], "Standup, my room");
+        assert_eq!(k1["yours"][0]["start"], "2026-12-07T09:00:00+01:00");
+        assert_eq!(k1["current"][0]["title"], "Standup");
+        assert_eq!(k1["current"][0]["start"], "2026-12-07T10:00:00+01:00");
+        // All-day: plain dates, last day included. Not in the calendar any more.
+        let k2 = by("k2");
+        assert_eq!((&k2["yours"][0]["start"], &k2["yours"][0]["end"]), (&json!("2026-12-07"), &json!("2026-12-08")));
+        assert_eq!(k2["current"], json!([]));
+        // Deleted here, changed on the server.
+        assert_eq!(by("k3")["yours"], json!([]));
     }
 
     #[test]

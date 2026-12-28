@@ -167,6 +167,15 @@ calinator accounts --json | jq -r 'map(.pending) | add as $p | (if $p > 0 then "
 calinator accounts --json | jq -r 'map(.conflicts) | add as $c | (if $c > 0 then "! \($c)" else "" end)'
 ```
 
+`calinator conflicts --json` lists the conflicts themselves: the event's `title`, `calendar`, when it happened (`at`) and why (`note`), `yours` (your version, which was replaced; empty if you had deleted the event) and `current` (what is in the calendar now; empty if it is gone).
+
+`calinator sync --json` syncs now. It exits with 1 when an account did not sync, with the reason in that account's `errors`. If another Calinator is already syncing, it waits up to a minute for its turn. For a scheduled job:
+
+```bash
+calinator sync --json > /tmp/calinator-sync.json || echo "sync failed"
+calinator conflicts --json | jq -r '.[] | "\(.at) \(.title): \(.note)"'
+```
+
 ## Accounts and sync
 
 Press `@` to add an account. Changes sync both ways about every 30 seconds while the app is open, and right after you change something. With the reminder service on (`calinator daemon --install`) they also sync when the app is closed.
