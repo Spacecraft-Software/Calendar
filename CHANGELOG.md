@@ -2,6 +2,10 @@
 
 The section for a version is its release note on GitHub, and what Calinator shows when you press `U`.
 
+## v0.2.11
+
+- **Security update (Linux):** a newer zbus, the library Calinator uses for notifications and the keyring. Another program on the same computer could cut Calinator off from both until it was restarted (RUSTSEC-2026-0724). Your data was not at risk.
+
 ## v0.2.10
 
 - **Answer invites in vdirsyncer folders:** `calinator accounts add vdir FOLDER --email you@example.org` tells Calinator which guest is you, so `i` lists those invites and `y` / `n` / `m` answer them. For a folder you added before, run the same command again with `--email` (thanks @edwinhu).
