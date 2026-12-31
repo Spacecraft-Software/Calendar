@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Settings (every setting, calendars and keys) and the live theme picker.
 
 use crossterm::event::{KeyCode, KeyEvent};
@@ -39,6 +41,7 @@ pub fn theme_key(app: &mut App, mut p: ThemePicker, k: KeyEvent) -> Option<Dialo
     if app.keys.is(Action::Open, &k) {
         app.settings.theme = p.themes[p.sel].id.clone();
         app.save_settings();
+        app.theme = theme::preview(&app.settings.theme);
         app.flash(format!("Theme: {}", p.themes[p.sel].label));
         return None;
     }
@@ -50,7 +53,7 @@ pub fn theme_key(app: &mut App, mut p: ThemePicker, k: KeyEvent) -> Option<Dialo
         return Some(Dialog::Themes(p));
     }
     // Live preview.
-    app.theme = p.themes[p.sel].clone();
+    app.theme = theme::preview(&p.themes[p.sel].id);
     Some(Dialog::Themes(p))
 }
 

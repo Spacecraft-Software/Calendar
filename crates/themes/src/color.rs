@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! sRGB colors, WCAG contrast and hue-keeping lightness fixes.
 
 /// An 8-bit sRGB color.

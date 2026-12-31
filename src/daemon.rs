@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Background work: sync, reminders and subscribed calendars. Runs inside
 //! the app (on its own thread, so the screen never waits) and as
 //! `calinator daemon`, a systemd user service, so the bar stays fresh and

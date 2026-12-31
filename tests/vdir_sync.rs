@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! Sync engine with a local vdir folder (as vdirsyncer keeps it): events from
 //! the files appear, local edits are written back as files, and a file
 //! changed by vdirsyncer meanwhile is kept as a conflict, never overwritten.
@@ -14,6 +17,7 @@ use calinator::sync::engine::{Report, sync_account};
 use calinator::sync::runner::provider_for;
 use calinator::sync::vdir::Vdir;
 use chrono::{NaiveDateTime, Utc};
+use clap::Parser;
 
 const ICS: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//vdirsyncer test//EN\r\nBEGIN:VEVENT\r\nUID:standup@x\r\nDTSTAMP:20261201T000000Z\r\nDTSTART:20261207T090000Z\r\nDTEND:20261207T093000Z\r\nSUMMARY:Standup\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 
@@ -60,6 +64,15 @@ impl World {
     fn file(&self, name: &str) -> String {
         fs::read_to_string(self.root.join("work").join(name)).unwrap_or_default()
     }
+}
+
+/// `calinator --db DB accounts ARGS`.
+fn accounts(db: &std::path::Path, args: &[String]) -> Result<(), String> {
+    let line = ["calinator", "accounts"].iter().map(|s| s.to_string()).chain(args.iter().cloned());
+    let parsed = cli::Cli::try_parse_from(line).map_err(|e| e.to_string())?;
+    let mut global = parsed.global;
+    global.db = Some(db.to_path_buf());
+    cli::execute(&global, &parsed.command.ok_or("no command")?).map(|_| ()).map_err(|f| f.message)
 }
 
 #[test]
@@ -153,7 +166,7 @@ fn invite_flags_configured_addresses_and_rsvp_roundtrips() {
         .into_iter()
         .map(String::from)
         .collect();
-    cli::run(&db, "accounts", &args).unwrap().unwrap();
+    accounts(&db, &args).unwrap();
 
     let mut store = Store::open(&db).unwrap();
     let mut account = store.accounts().unwrap().remove(0);
@@ -195,7 +208,7 @@ fn email_for_a_folder_already_added_finds_invites_and_keeps_edits() {
     fs::write(vdir.join("work/standup.ics"), ICS).unwrap();
     let add = |extra: &[&str]| {
         let args: Vec<String> = ["add", "vdir", vdir.to_str().unwrap()].iter().chain(extra).map(|s| s.to_string()).collect();
-        cli::run(&db, "accounts", &args).unwrap()
+        accounts(&db, &args)
     };
     let sync = |store: &mut Store| {
         let mut account = store.accounts().unwrap().remove(0);
@@ -238,7 +251,7 @@ fn cli_vdir_email_flag_handles_duplicates_forms_and_errors() {
 
     let run = |args: &[&str]| {
         let a: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
-        cli::run(&db, "accounts", &a).unwrap()
+        accounts(&db, &a)
     };
 
     // Error cases rejected before saving anything.

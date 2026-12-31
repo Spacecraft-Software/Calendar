@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! A local folder in vdir format, as vdirsyncer keeps it in sync with a
 //! server: one subfolder per calendar (with optional `displayname` and
 //! `color` files), one `.ics` file per event or series. vdirsyncer does the
@@ -96,12 +98,9 @@ fn unchanged(path: &Path, known: &str) -> Result<()> {
     }
 }
 
-impl Provider for Vdir {
-    fn my_addresses(&mut self) -> Result<Vec<String>> {
-        Ok(self.addresses.clone())
-    }
-
-    fn calendars(&mut self) -> Result<Vec<RemoteCalendar>> {
+impl Vdir {
+    /// The calendar folders. Reads only: no write probe.
+    pub fn folders(&self) -> Result<Vec<PathBuf>> {
         if !self.root.is_dir() {
             return Err(Error::Local(format!("the folder {} is not there", self.root.display())));
         }
@@ -134,7 +133,18 @@ impl Provider for Vdir {
                 dirs.extend(subdirs(&d).unwrap_or_default().into_iter().filter(|s| is_calendar(s)));
             }
         }
-        Ok(dirs
+        Ok(dirs)
+    }
+}
+
+impl Provider for Vdir {
+    fn my_addresses(&mut self) -> Result<Vec<String>> {
+        Ok(self.addresses.clone())
+    }
+
+    fn calendars(&mut self) -> Result<Vec<RemoteCalendar>> {
+        Ok(self
+            .folders()?
             .into_iter()
             .map(|d| {
                 let name =

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! One-line text input with a cursor.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -7,11 +10,16 @@ pub struct Input {
     pub text: String,
     /// Cursor position in chars.
     pub cursor: usize,
+    /// Earlier (text, cursor) states, newest last, for ctrl+z.
+    history: Vec<(String, usize)>,
 }
+
+/// Undo steps kept per field. A field is one line, so this is plenty.
+const UNDO_DEPTH: usize = 100;
 
 impl Input {
     pub fn new(text: &str) -> Self {
-        Input { text: text.to_string(), cursor: text.chars().count() }
+        Input { text: text.to_string(), cursor: text.chars().count(), history: Vec::new() }
     }
 
     fn byte(&self, char_idx: usize) -> usize {
@@ -24,6 +32,25 @@ impl Input {
 
     /// Handle an editing key. Returns true if the key was used.
     pub fn key(&mut self, e: &KeyEvent) -> bool {
+        if e.code == KeyCode::Char('z') && e.modifiers.contains(KeyModifiers::CONTROL) {
+            if let Some((text, cursor)) = self.history.pop() {
+                self.text = text;
+                self.cursor = cursor;
+            }
+            return true;
+        }
+        let before = (self.text.clone(), self.cursor);
+        let used = self.edit(e);
+        if self.text != before.0 {
+            if self.history.len() == UNDO_DEPTH {
+                self.history.remove(0);
+            }
+            self.history.push(before);
+        }
+        used
+    }
+
+    fn edit(&mut self, e: &KeyEvent) -> bool {
         let ctrl = e.modifiers.contains(KeyModifiers::CONTROL);
         let alt = e.modifiers.contains(KeyModifiers::ALT);
         match e.code {
@@ -103,5 +130,7 @@ mod tests {
         i.key(&k(KeyCode::Char('x'), KeyModifiers::NONE));
         i.key(&k(KeyCode::Char('w'), KeyModifiers::CONTROL));
         assert_eq!(i.text, "caßé ");
+        i.key(&k(KeyCode::Char('z'), KeyModifiers::CONTROL));
+        assert_eq!((i.text.as_str(), i.cursor), ("caßé x", 6));
     }
 }

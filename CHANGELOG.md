@@ -2,6 +2,14 @@
 
 The section for a version is its release note on GitHub, and what Calinator shows when you press `U`.
 
+## v0.2.12+spacecraft.1
+
+- **Spacecraft Software edition:** a hard fork of Calinator 0.2.12, under GPL-3.0-or-later with upstream's MIT code.
+- **Command line:** noun and verb commands, JSON with a fixed envelope, `schema`, `describe` and `mcp`. Unknown flags now fail. Changing a repeating event needs `--scope`, and a delete outside a terminal needs `--yes`.
+- **Themes:** the Steelbore palettes. New setups follow the system theme.
+- **Accessible mode:** `--accessible` reads and answers line by line.
+- **Fixed:** the terminal is restored when the app is stopped by a signal.
+
 ## v0.2.12
 
 - **Conflicts on the command line:** `calinator conflicts` lists edits that a server's newer version replaced, with your version and the current one. `--json` for scripts (thanks u/Brief-Appointment606 for the idea).

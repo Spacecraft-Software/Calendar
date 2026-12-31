@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Which reminders are due. Each fires exactly once, from the app or the
 //! daemon, whoever runs (the store remembers what was shown).
 

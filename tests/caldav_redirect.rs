@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! A CalDAV server that redirects to another server must not get the
 //! password sent there (reported by Bryan Everly).
 

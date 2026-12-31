@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Stepan Manookian
+# SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+# SPDX-License-Identifier: GPL-3.0-or-later AND MIT
+
 name: CI
 
 on:
@@ -13,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        os: [ubuntu-24.04, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,3 +36,21 @@ jobs:
         run: |
           TZ=Pacific/Kiritimati cargo test --workspace
           TZ=America/New_York cargo test --workspace
+      - name: Tests in the release profile with overflow checks on
+        run: CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true cargo test --release --workspace
+
+  files:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Licenses (REUSE)
+        run: pipx run reuse lint
+      - name: No CR bytes in text files
+        run: |
+          if git grep -I -l "$(printf '\r')"; then echo "CR found"; exit 1; fi
+      - name: Install script is POSIX sh
+        run: shellcheck -s sh install.sh
+      - name: Manual builds
+        run: sudo apt-get install -y texinfo && makeinfo doc/calinator.texi -o /tmp/calinator.info

@@ -1,9 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Local store: one SQLite file. The app, the CLI and the daemon share it.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
+use rusqlite::OpenFlags;
+use rusqlite::backup::Backup;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::edit::Changes;
@@ -27,12 +31,17 @@ fn places(tx: &rusqlite::Transaction, uids: &BTreeSet<String>) -> Result<HashSet
     Ok(out)
 }
 
-/// `$XDG_DATA_HOME/calinator`, created on demand, readable only by the user.
-pub fn data_dir() -> PathBuf {
+/// `$XDG_DATA_HOME/calinator`, without creating it.
+pub fn data_path() -> PathBuf {
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"));
-    let d = base.join("calinator");
+    base.join("calinator")
+}
+
+/// [`data_path`], created on demand, readable only by the user.
+pub fn data_dir() -> PathBuf {
+    let d = data_path();
     let _ = std::fs::create_dir_all(&d);
     let _ = std::fs::set_permissions(&d, std::os::unix::fs::PermissionsExt::from_mode(0o700));
     d
@@ -92,6 +101,19 @@ impl Store {
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         Self::init(db)
+    }
+
+    /// A throwaway copy in memory, for `--dry-run`: whatever is done to it,
+    /// the file is not created or changed.
+    pub fn open_preview(path: &std::path::Path) -> Result<Self> {
+        let mut copy = Connection::open_in_memory()?;
+        if path.exists() {
+            let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            file.busy_timeout(std::time::Duration::from_secs(5))?;
+            // All pages in one step: the calendar file is small.
+            Backup::new(&file, &mut copy)?.run_to_completion(i32::MAX, std::time::Duration::from_millis(50), None)?;
+        }
+        Self::init(copy)
     }
 
     pub fn open_in_memory() -> Result<Self> {

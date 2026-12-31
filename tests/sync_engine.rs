@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Sync engine against an in-memory server: offline queue, conflicts, deletes
 //! on either side, repeating-event edits, moves between calendars, guest
 //! notifications.

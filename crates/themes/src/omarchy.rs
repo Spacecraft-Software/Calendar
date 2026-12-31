@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! The `match-omarchy` theme: builds a theme from the current Omarchy colors.
 //!
 //! Reads `colors.toml` (newer Omarchy) or, if that is missing,

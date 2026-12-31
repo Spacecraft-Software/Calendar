@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+# Based on the PKGBUILD by Stepan Manookian.
+pkgname=calinator-spacecraft
+pkgver=0.2.12+spacecraft.1
+pkgrel=1
+pkgdesc="A modern terminal calendar with two-way sync (Spacecraft Software edition)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Spacecraft-Software/calinator"
+license=('GPL-3.0-or-later' 'MIT')
+depends=('gcc-libs' 'glibc')
+makedepends=('cargo' 'texinfo')
+optdepends=('gnome-keyring: store account passwords and sign-ins (or any Secret Service keyring)'
+            'mako: reminder notifications (or any notification daemon)')
+provides=('calinator')
+conflicts=('calinator' 'calinator-bin')
+install=calinator.install
+source=("calinator-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# Set this to the archive's hash before the release (Standard §5.5).
+sha256sums=('SKIP')
+
+build() {
+  cd "calinator-$pkgver"
+  cargo build --release --locked -p calinator
+  makeinfo doc/calinator.texi -o calinator.info
+}
+
+check() {
+  cd "calinator-$pkgver"
+  cargo test --locked --workspace
+}
+
+package() {
+  cd "calinator-$pkgver"
+  install -Dm755 target/release/calinator "$pkgdir/usr/bin/calinator"
+  install -Dm644 calinator.info "$pkgdir/usr/share/info/calinator.info"
+  install -Dm644 packaging/calinator.desktop "$pkgdir/usr/share/applications/calinator.desktop"
+  install -Dm644 docs/logo/calinator.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/calinator.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 LICENSES/MIT.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE.MIT"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

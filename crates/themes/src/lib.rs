@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! Musinator color themes.
 //!
 //! Every theme starts as a small upstream palette (or the user's Omarchy
@@ -8,12 +11,13 @@
 mod color;
 pub mod omarchy;
 mod palettes;
+pub mod steelbore;
 
 use color::legible_on;
 pub use color::{Rgb, contrast, legible};
 
 /// Id of the theme used when nothing else is set.
-pub const DEFAULT_ID: &str = "catppuccin-mocha";
+pub const DEFAULT_ID: &str = steelbore::DEFAULT;
 
 /// Every color the UI draws with.
 #[derive(Clone, Debug)]
@@ -23,6 +27,8 @@ pub struct Theme {
     /// Shown in the theme picker, e.g. `Catppuccin Mocha`.
     pub label: String,
     pub dark: bool,
+    /// Hue is left to the terminal; see [`steelbore::mono`].
+    pub mono: bool,
     /// App background.
     pub bg: Rgb,
     /// Normal text.
@@ -115,6 +121,7 @@ pub(crate) fn derive(id: &str, label: &str, p: &Palette) -> Theme {
         id: id.to_string(),
         label: label.to_string(),
         dark: p.dark,
+        mono: false,
         bg,
         fg,
         muted,
@@ -137,14 +144,17 @@ pub(crate) fn derive(id: &str, label: &str, p: &Palette) -> Theme {
     }
 }
 
-/// All built-in themes, families next to each other.
+/// All built-in themes, families next to each other: the Steelbore palettes,
+/// then the others. The mono theme is not listed, since it has no colors of its
+/// own to check; ask for it by id.
 pub fn builtin() -> Vec<Theme> {
-    palettes::ALL.iter().map(|e| derive(e.id, e.label, &e.palette)).collect()
+    let ours = steelbore::slugs().into_iter().filter(|s| s != steelbore::MONO).filter_map(|s| steelbore::theme(&s));
+    ours.chain(palettes::ALL.iter().map(|e| derive(e.id, e.label, &e.palette))).collect()
 }
 
 /// A built-in theme by id.
 pub fn by_id(id: &str) -> Option<Theme> {
-    palettes::ALL.iter().find(|e| e.id == id).map(|e| derive(e.id, e.label, &e.palette))
+    steelbore::theme(id).or_else(|| palettes::ALL.iter().find(|e| e.id == id).map(|e| derive(e.id, e.label, &e.palette)))
 }
 
 /// Every color pair the UI draws, as `(pair, ratio, required)`.

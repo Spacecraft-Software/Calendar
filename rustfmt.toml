@@ -1,2 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Stepan Manookian
+# SPDX-License-Identifier: MIT
+
 max_width = 140
 use_small_heuristics = "Max"

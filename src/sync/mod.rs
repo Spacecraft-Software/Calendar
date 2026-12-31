@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Two-way sync. A [`Provider`] talks to one service (CalDAV, iCloud,
 //! Google, Outlook); the engine merges, queues and pushes. Providers
 //! never touch the store.

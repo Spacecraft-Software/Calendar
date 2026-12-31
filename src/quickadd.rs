@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Quick add: "lunch with Sarah tomorrow 1pm" → an event. Understands days
 //! (today, tomorrow, fri, next mon, nov 20, 11/20, in 3 days), times (9:30,
 //! 3pm, noon, 3pm-4pm, 3-4pm), lengths (for 30m, for 2 hours), "all day" and

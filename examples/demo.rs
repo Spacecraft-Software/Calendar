@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Fills a calendar file with sample events for screenshots and UI checks.
 //! `XDG_DATA_HOME=/tmp/cal-demo cargo run --example demo` then run the app
 //! with the same XDG_DATA_HOME.

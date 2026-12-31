@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Sync every account, one process at a time (app, daemon or CLI).
 
 use std::fs::File;

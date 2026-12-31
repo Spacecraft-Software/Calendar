@@ -1,5 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
+
 use std::collections::HashSet;
 
+use musinator_themes::steelbore::{Inputs, resolve};
 use musinator_themes::{DEFAULT_ID, Rgb, Theme, builtin, by_id, contrast_report, omarchy};
 
 fn failures(t: &Theme) -> Vec<String> {
@@ -125,4 +130,49 @@ fn print_worst_pairs() {
         let id = if t.id == omarchy::ID { format!("{} [{}]", t.id, t.label) } else { t.id.clone() };
         println!("{id:<24} {pair:<28} {ratio:>6.2} (needs {min})");
     }
+}
+
+#[test]
+fn steelbore_is_registered_in_full() {
+    let ids: Vec<String> = builtin().into_iter().map(|t| t.id).collect();
+    for id in ["steelbore", "steelbore-high-contrast", "steelbore-dawn", "steelbore-cvd", "tokyonight", "steelbore-hanzosteel"] {
+        assert!(ids.iter().any(|i| i == id), "{id} is missing");
+    }
+    assert!(by_id("steelbore-mono").is_some_and(|t| t.mono));
+}
+
+#[test]
+fn the_system_theme_is_resolved_in_order() {
+    let known = |s: &str| by_id(s).is_some();
+    let file = |slug: &str| Some(format!("[theme]\nactive = \"{slug}\"\n"));
+    let mut inputs = Inputs { system_file: file("steelbore-blue"), ..Inputs::default() };
+    let got = |i: &Inputs| {
+        let r = resolve(i, known);
+        (r.id, r.source)
+    };
+    assert_eq!(got(&Inputs::default()), ("steelbore".into(), "default"));
+    assert_eq!(got(&inputs), ("steelbore-blue".into(), "system theme.toml"));
+    inputs.env = Some("steelbore-green".into());
+    assert_eq!(got(&inputs), ("steelbore-green".into(), "SPACECRAFT_THEME"));
+    inputs.user_file = file("no-such-theme");
+    assert_eq!(got(&inputs), ("steelbore-green".into(), "SPACECRAFT_THEME"), "an unusable slug is skipped");
+    inputs.config = Some("system".into());
+    inputs.user_file = file("steelbore-magnetar");
+    assert_eq!(got(&inputs), ("steelbore-magnetar".into(), "user theme.toml"));
+    inputs.config = Some("nord".into());
+    assert_eq!(got(&inputs), ("nord".into(), "settings"));
+}
+
+#[test]
+fn variants_overlay_the_base_palette() {
+    let known = |s: &str| by_id(s).is_some();
+    let pick = |flag: &str, no_color, accessible, file: &str| {
+        let inputs = Inputs { flag: Some(flag.into()), no_color, accessible, user_file: Some(file.into()), ..Inputs::default() };
+        resolve(&inputs, known).id
+    };
+    assert_eq!(pick("steelbore", false, true, ""), "steelbore-high-contrast");
+    assert_eq!(pick("steelbore", true, true, ""), "steelbore-mono");
+    assert_eq!(pick("steelbore", false, false, "cvd = true"), "steelbore-cvd");
+    assert_eq!(pick("steelbore", false, true, "cvd = true"), "steelbore-cvd-high-contrast");
+    assert_eq!(pick("steelbore-blue-high-contrast", true, false, ""), "steelbore-blue-high-contrast");
 }

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Editing an event's title and notes in `$VISUAL` / `$EDITOR`.
 //!
 //! The file holds the title on its first line, then a blank line, then the

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Stepan Manookian
+# SPDX-License-Identifier: MIT
+
 version: 2
 updates:
   # Rust crates (Cargo.toml and Cargo.lock).

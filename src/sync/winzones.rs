@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Windows time zone names (as Outlook and Microsoft Graph use them) to IANA
 //! names: the `territory="001"` entries of CLDR's windowsZones.xml
 //! (unicode-org/cldr, common/supplemental). Regenerate from that file when

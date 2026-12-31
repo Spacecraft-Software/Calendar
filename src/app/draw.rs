@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! Drawing: left pane, day/week/month/agenda, details, status bar.
 
 use chrono::{Datelike, Duration, NaiveDate, NaiveTime, Timelike};
@@ -168,6 +171,35 @@ impl Hits {
 }
 
 pub fn draw(f: &mut Frame, app: &mut App) {
+    draw_themed(f, app);
+    if app.theme.mono {
+        terminal_colors(f.buffer_mut());
+    }
+}
+
+/// Replaces the mono theme's role colors with the terminal's own 16. Fills
+/// that mark the selection or focus become reverse video.
+fn terminal_colors(buf: &mut Buffer) {
+    use musinator_themes::steelbore::mono;
+    let ink = |color: Color| match color {
+        x if x == c(mono::ACCENT) => Color::White,
+        x if x == c(mono::STRUCTURE) => Color::Blue,
+        x if x == c(mono::SUCCESS) => Color::Green,
+        x if x == c(mono::ERROR) => Color::Red,
+        x if x == c(mono::WARNING) => Color::Yellow,
+        _ => Color::Reset,
+    };
+    for cell in &mut buf.content {
+        let marked = cell.bg == c(mono::SELECTION) || cell.bg == c(mono::ACCENT);
+        cell.fg = if marked { Color::Reset } else { ink(cell.fg) };
+        cell.bg = Color::Reset;
+        if marked {
+            cell.modifier.insert(Modifier::REVERSED);
+        }
+    }
+}
+
+fn draw_themed(f: &mut Frame, app: &mut App) {
     let area = f.area();
     let t = app.theme.clone();
     fill(f.buffer_mut(), area, t.bg);

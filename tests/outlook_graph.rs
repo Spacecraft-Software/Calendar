@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! The Outlook provider against a small fake Microsoft Graph server: what it
 //! reads, and which calls it makes when it writes.
 

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Google Calendar (API v3).
 //!
 //! An object is a series: its master event plus its exceptions (changed or

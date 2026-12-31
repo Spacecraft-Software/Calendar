@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! `.ics` files and `webcal:` links: import once, or subscribe (a read-only
 //! calendar refreshed in the background).
 

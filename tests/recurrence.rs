@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Tricky repeating events, time zones and DST, and the three edit scopes.
 
 use calinator::edit::{self, Scope, Target};

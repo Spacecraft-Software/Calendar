@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Sync one account: calendars, then for each calendar pull, then push.
 //!
 //! Rules that keep data safe:

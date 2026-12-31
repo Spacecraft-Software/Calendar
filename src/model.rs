@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Calendars, events and the occurrences shown on screen.
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
