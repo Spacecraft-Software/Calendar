@@ -240,7 +240,7 @@ XDG_DATA_HOME=/tmp/cal-demo cargo run
 
 ## Project Posture
 
-A personal hobby project, with no warranty and no support promise. See [NOTICE.md](NOTICE.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+A personal hobby project, with no warranty and no support promise. Assurance category B (Steelbore Standard §19). No conformance claim yet: the records that category B requires are not written. See [NOTICE.md](NOTICE.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 

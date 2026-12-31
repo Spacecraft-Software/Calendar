@@ -46,5 +46,5 @@ Terminal calendar with two-way sync, in Rust. This is the Spacecraft Software ha
 ## Project posture
 
 - Posture: Personal / Hobby.
-- Assurance category (Standard §19): B proposed, with category A rules for credentials and the updater. The maintainer did not confirm it yet.
+- Assurance category (Standard §19): B, confirmed by the maintainer on 2026-12-31. No subsystem is raised. A raise of credentials and the updater to A is proposed and not confirmed.
 - Local-time data: event times keep their own time zone (Standard §14.2.1). Machine output also gives UTC.
