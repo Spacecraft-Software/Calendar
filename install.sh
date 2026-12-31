@@ -27,7 +27,7 @@ trap 'rm -rf "$TMP"' EXIT
 # not when piped into sh (then $0 is "sh" and the current folder is unrelated).
 HERE=""
 case "$0" in
-  *install.sh) HERE=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true) ;;
+  *install.sh) HERE=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || HERE="" ;;
 esac
 if [ -n "$HERE" ] && [ -f "$HERE/Cargo.toml" ] && grep -q '^name = "calinator"' "$HERE/Cargo.toml"; then
   say "Building from source in $HERE"
@@ -51,7 +51,7 @@ else
   want=$(cut -d' ' -f1 "$TMP/c.sha256")
   if command -v sha256sum >/dev/null; then got=$(sha256sum "$TMP/c.tar.gz" | cut -d' ' -f1)
   else got=$(shasum -a 256 "$TMP/c.tar.gz" | cut -d' ' -f1); fi
-  [ -n "$want" ] && [ "$want" = "$got" ] || fail "the download is damaged (checksum does not match); try again"
+  if [ -z "$want" ] || [ "$want" != "$got" ]; then fail "the download is damaged (checksum does not match); try again"; fi
   tar -xzf "$TMP/c.tar.gz" -C "$TMP"
   DESKTOP="$TMP/calinator.desktop"
   ICON="$TMP/calinator.svg"
@@ -68,10 +68,10 @@ if [ -f "$DESKTOP" ]; then
     mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}"
     xdg-mime default calinator.desktop text/calendar x-scheme-handler/webcal x-scheme-handler/webcals || true
   fi
-  command -v update-desktop-database >/dev/null && update-desktop-database "$APP_DIR" 2>/dev/null || true
+  if command -v update-desktop-database >/dev/null; then update-desktop-database "$APP_DIR" 2>/dev/null || true; fi
 fi
 # The reminder service runs the program too: start the new one.
-command -v systemctl >/dev/null && systemctl --user try-restart calinator.service 2>/dev/null || true
+if command -v systemctl >/dev/null; then systemctl --user try-restart calinator.service 2>/dev/null || true; fi
 
 say "Installed $BIN_DIR/calinator"
 case ":$PATH:" in
