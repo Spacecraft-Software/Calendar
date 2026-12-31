@@ -74,7 +74,8 @@ fn shows_progress(var: impl Fn(&str) -> Option<String>) -> bool {
 }
 
 fn decide(p: Protocol, flag: Option<&str>, tty: bool, var: impl Fn(&str) -> Option<String>) -> bool {
-    if !tty {
+    // An agent gets no escape sequences, even when a protocol is forced on.
+    if !tty || agent_env(&var) {
         return false;
     }
     let env = var(ENV).unwrap_or_default();
@@ -82,7 +83,7 @@ fn decide(p: Protocol, flag: Option<&str>, tty: bool, var: impl Fn(&str) -> Opti
         return on;
     }
     let term = var("TERM").unwrap_or_default();
-    if agent_env(&var) || term.is_empty() || term == "dumb" {
+    if term.is_empty() || term == "dumb" {
         return false;
     }
     p != Protocol::Progress || shows_progress(var)
@@ -152,6 +153,8 @@ mod tests {
         assert!(!decide(p, None, true, env(&[("TERM", "dumb")])));
         assert!(!decide(p, None, true, env(&[("TERM", "xterm"), ("AGENT", "x")])));
         assert!(!decide(p, Some("-all"), true, env(&term)));
+        // Forcing does not reach an agent.
+        assert!(!decide(p, Some("+keyboard"), true, env(&[("TERM", "xterm"), ("AI_AGENT", "x")])));
         // The flag beats the variable.
         assert!(decide(p, Some("+keyboard"), true, env(&[("TERM", "xterm"), (ENV, "-all")])));
     }

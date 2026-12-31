@@ -40,6 +40,8 @@ rustPlatform.buildRustPackage {
     "calinator"
   ];
   cargoTestFlags = [ "--workspace" ];
+  # Tests run in release here; keep the overflow checks on (Standard §3.2.2).
+  env.CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS = "true";
 
   # Cargo.toml enables rusqlite's bundled SQLite.
   dontCargoUseSystemLibs = true;

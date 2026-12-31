@@ -15,12 +15,29 @@ use crate::cli;
 use crate::output::{Done, Fail, MAINTAINER, WEBSITE};
 
 /// Commands that change something, and take `--dry-run`.
-const WRITES: [&str; 8] = ["event create", "event edit", "event delete", "import", "sync", "account add vdir", "account remove", "daemon"];
+const WRITES: [&str; 11] = [
+    "event create",
+    "event edit",
+    "event delete",
+    "import",
+    "sync",
+    "account add caldav",
+    "account add icloud",
+    "account add vdir",
+    "account remove",
+    "daemon",
+    "update",
+];
 /// Commands that need `--yes` when no one can be asked.
 const DESTRUCTIVE: [&str; 2] = ["event delete", "account remove"];
 /// Not offered over MCP: passwords, the program file, system services, and
 /// commands that are about the program itself.
 const NOT_MCP: [&str; 8] = ["account add caldav", "account add icloud", "update", "daemon", "bar", "schema", "describe", "mcp"];
+
+/// Does the command at this path (e.g. `event create`) change something?
+pub fn writes(path: &str) -> bool {
+    WRITES.contains(&path)
+}
 
 fn leaves<'a>(c: &'a Command, path: &str, out: &mut Vec<(String, &'a Command)>) {
     for sub in c.get_subcommands().filter(|s| s.get_name() != "help") {

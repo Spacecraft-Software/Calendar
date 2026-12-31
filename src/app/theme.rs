@@ -15,13 +15,16 @@ use musinator_themes::{Theme, omarchy};
 struct Overrides {
     flag: Option<String>,
     accessible: bool,
+    /// `--no-color`.
+    no_color: bool,
 }
 
 static OVERRIDES: OnceLock<Overrides> = OnceLock::new();
 
-/// Records `--theme` and accessible mode. Only the first call counts.
-pub fn set_overrides(flag: Option<String>, accessible: bool) {
-    let _ = OVERRIDES.set(Overrides { flag, accessible });
+/// Records `--theme`, accessible mode and `--no-color`. Only the first call
+/// counts.
+pub fn set_overrides(flag: Option<String>, accessible: bool, no_color: bool) {
+    let _ = OVERRIDES.set(Overrides { flag, accessible, no_color });
 }
 
 fn known(id: &str) -> bool {
@@ -31,17 +34,21 @@ fn known(id: &str) -> bool {
 /// Which theme the setting `id` means on this machine now, and why
 /// (Standard §11.6).
 pub fn resolved(id: &str) -> Resolved {
+    resolve(OVERRIDES.get().and_then(|o| o.flag.clone()), id)
+}
+
+fn resolve(flag: Option<String>, id: &str) -> Resolved {
     let read = |p: PathBuf| std::fs::read_to_string(p).ok();
     let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
     let config_home = env("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::home_dir().map(|h| h.join(".config")));
     let over = OVERRIDES.get();
     let inputs = Inputs {
-        flag: over.and_then(|o| o.flag.clone()),
+        flag,
         config: Some(id.to_string()),
         user_file: config_home.and_then(|d| read(d.join("steelbore/theme.toml"))),
         env: env("SPACECRAFT_THEME"),
         system_file: read(PathBuf::from("/etc/steelbore/theme.toml")),
-        no_color: env("NO_COLOR").is_some(),
+        no_color: env("NO_COLOR").is_some() || over.is_some_and(|o| o.no_color),
         accessible: over.is_some_and(|o| o.accessible),
     };
     steelbore::resolve(&inputs, known)
@@ -50,7 +57,17 @@ pub fn resolved(id: &str) -> Resolved {
 /// The theme for the setting `id`. `system` follows the system declaration;
 /// `match-omarchy` reads the desktop's current colors.
 pub fn load(id: &str) -> Theme {
-    let r = resolved(id);
+    theme_of(resolved(id))
+}
+
+/// How the picker's choice `id` looks here: the variant overlays apply, and
+/// `--theme` does not hide the choice.
+pub fn preview(id: &str) -> Theme {
+    let flag = (id != steelbore::SYSTEM).then(|| id.to_string());
+    theme_of(resolve(flag, steelbore::SYSTEM))
+}
+
+fn theme_of(r: Resolved) -> Theme {
     if r.id == omarchy::ID
         && let Some(t) = omarchy::current()
     {

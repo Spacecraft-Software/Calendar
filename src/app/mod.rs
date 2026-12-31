@@ -1125,7 +1125,7 @@ impl App {
         // The syncing mark turns, and a login check can finish at any time
         // while the accounts dialog is open.
         let mut changed = self.syncing || matches!(self.dialog, Some(Dialog::Accounts(_)));
-        if self.watch.changed() && self.settings.theme == musinator_themes::omarchy::ID {
+        if self.watch.changed() && theme::resolved(&self.settings.theme).id == musinator_themes::omarchy::ID {
             self.theme = theme::load(&self.settings.theme);
             changed = true;
         }

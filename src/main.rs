@@ -12,6 +12,21 @@ use clap::Parser;
 use clap::error::ErrorKind;
 use serde_json::json;
 
+/// Global options whose value is the next argument.
+const TAKES_VALUE: [&str; 6] = ["--db", "--format", "--fields", "--color", "--theme", "--term-protocols"];
+
+/// The command's full name, e.g. `calinator event create`, however it was typed.
+fn command_name(args: &[String]) -> String {
+    let mut name = "calinator".to_string();
+    let Ok(matches) = cli::tree().try_get_matches_from(args) else { return name };
+    let mut at = &matches;
+    while let Some((sub, next)) = at.subcommand() {
+        name = format!("{name} {sub}");
+        at = next;
+    }
+    name
+}
+
 /// What the command line was before parsing.
 struct Invocation {
     args: Vec<String>,
@@ -32,10 +47,12 @@ fn invocation() -> Result<Invocation, Fail> {
         }
     }
     let file = |a: &String| a.ends_with(".ics") || a.starts_with("webcal") || a.starts_with("file://");
-    let open = match args.get(1) {
-        Some(a) if file(a) => Some(args.remove(1)),
-        _ => None,
-    };
+    // The first word that is neither an option nor an option's value.
+    let mut at = 1;
+    while args.get(at).is_some_and(|a| a.starts_with('-')) {
+        at += if TAKES_VALUE.contains(&args[at].as_str()) { 2 } else { 1 };
+    }
+    let open = args.get(at).is_some_and(file).then(|| args.remove(at));
     Ok(Invocation { args, open })
 }
 
@@ -80,21 +97,24 @@ fn accessible(global: &Global) -> bool {
 
 fn app(global: &Global, open: Option<String>) -> Result<(), Fail> {
     let db = cli::db_path(global);
-    let message = open.map(|what| cli::import(&db, &what, None).unwrap_or_else(|e| format!("⚠ {e}")));
     let linear = accessible(global);
     let tty = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
     let mono = global.no_color || global.color.as_deref() == Some("never");
-    let flag = if mono { Some(musinator_themes::steelbore::MONO.to_string()) } else { global.theme.clone() };
-    calinator::app::theme::set_overrides(flag, linear);
+    calinator::app::theme::set_overrides(global.theme.clone(), linear, mono);
     if protocols::is_agent() || !(tty || linear) {
         return Err(Fail::usage("the app needs a person at a terminal", "calinator agenda --json"));
     }
-    let store = Store::open(&db)
+    if global.dry_run && !linear {
+        return Err(Fail::usage("--dry-run is for commands, not the app", "calinator event create lunch tomorrow 1pm --dry-run"));
+    }
+    let message = open.map(|what| cli::import(&db, &what, None, global.dry_run).unwrap_or_else(|e| format!("⚠ {e}")));
+    let preview = global.dry_run;
+    let store = if preview { Store::open_preview(&db) } else { Store::open(&db) }
         .and_then(|s| s.ensure_calendar().map(|()| s))
         .map_err(|e| Fail::from(Text(format!("cannot open the calendar file {}: {e}", db.display()))))?;
     if linear {
         drop(store);
-        return linear::run(db, message).map_err(|e| Fail::from(Text(e)));
+        return linear::run(db, message, global).map_err(|e| Fail::from(Text(e)));
     }
     calinator::app::run(store, &db, message).map_err(|e| Fail::from(Text(e)))
 }
@@ -107,13 +127,28 @@ fn version() -> Done {
     )
 }
 
+/// Writes the result; `exit` if it got out.
+fn print(s: &str, exit: i32) -> i32 {
+    match output::out(s) {
+        Ok(()) => exit,
+        Err(e) => {
+            eprintln!("[ERROR] cannot write the result: {e}");
+            Code::General.exit()
+        }
+    }
+}
+
 fn run(invocation: Invocation) -> i32 {
     let machine = if protocols::is_agent() || !std::io::stderr().is_terminal() { Format::Json } else { Format::Text };
     let cli = match Cli::try_parse_from(&invocation.args) {
         Ok(c) => c,
-        Err(e) if matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand) => {
-            output::out(&e.render().to_string());
-            return 0;
+        Err(e) if e.kind() == ErrorKind::DisplayHelp => return print(&e.render().to_string(), 0),
+        Err(e) if e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
+            if machine == Format::Text {
+                eprint!("{}", e.render());
+            }
+            output::report(&Fail::usage("a subcommand is missing", "calinator describe --json"), machine, "calinator");
+            return Code::Usage.exit();
         }
         Err(e) => {
             let message = e.render().to_string();
@@ -126,7 +161,13 @@ fn run(invocation: Invocation) -> i32 {
     if let Some(list) = &global.term_protocols {
         protocols::set_flag(list);
     }
-    let name = invocation.args.iter().skip(1).find(|a| !a.starts_with('-')).map_or("calinator".into(), |a| format!("calinator {a}"));
+    let name = command_name(&invocation.args);
+    // A desktop file with --dry-run is just a preview of the import.
+    let mut open = invocation.open;
+    let command = match command {
+        None if global.dry_run && open.is_some() => open.take().map(|what| Command::Import { what, calendar: None }),
+        c => c,
+    };
     // --version stays plain text unless a format is asked for: the updater reads it.
     let asked = global.json || global.format.is_some();
     let (format, provider) = match format_of(&global, command.as_ref()) {
@@ -142,7 +183,7 @@ fn run(invocation: Invocation) -> i32 {
     let bar = matches!(command, Some(Command::Bar));
     let result = match &command {
         _ if global.version => Ok(version()),
-        None => match app(&global, invocation.open) {
+        None => match app(&global, open) {
             Ok(()) => return 0,
             Err(f) => Err(f),
         },
@@ -155,21 +196,25 @@ fn run(invocation: Invocation) -> i32 {
         Some(Command::Update) => update::command(global.dry_run),
         Some(c) => cli::execute(&global, c),
     };
+    // Once something is saved, a bad --fields must not turn success into a
+    // failure: a retry would do it twice.
+    let saved = !global.dry_run && introspect::writes(name.trim_start_matches("calinator "));
     let result = result.and_then(|mut done| {
         if !global.fields.is_empty() {
-            output::select(&mut done.data, &global.fields)?;
+            let mut data = done.data.clone();
+            match output::select(&mut data, &global.fields) {
+                Ok(()) => done.data = data,
+                Err(f) if saved => output::warn(global.quiet, &format!("{}; all fields are shown", f.message)),
+                Err(f) => return Err(f),
+            }
         }
         Ok(done)
     });
     match result {
-        Ok(done) if bar => {
-            output::out(&format!("{}\n", done.data));
-            done.exit
-        }
+        Ok(done) if bar => print(&format!("{}\n", done.data), done.exit),
         Ok(done) => {
             let exit = done.exit;
-            output::out(&output::render(format, &name, done, std::io::stdout().is_terminal(), global.print0));
-            exit
+            print(&output::render(format, &name, done, std::io::stdout().is_terminal(), global.print0), exit)
         }
         Err(f) => {
             output::report(&f, error_format, &name);

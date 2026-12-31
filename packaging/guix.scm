@@ -28,6 +28,10 @@
          #:cargo-build-flags ''("--release" "-p" "calinator")
          #:phases
          #~(modify-phases %standard-phases
+             ;; Tests run in release here; keep overflow checks on (§3.2.2).
+             (add-before 'build 'overflow-checks
+               (lambda _
+                 (setenv "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS" "true")))
              (add-after 'install 'install-data
                (lambda _
                  (let ((share (string-append #$output "/share")))

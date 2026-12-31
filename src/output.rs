@@ -233,9 +233,12 @@ pub fn render(format: Format, command: &str, mut done: Done, pretty: bool, print
 }
 
 /// Writes to stdout. A closed pipe (`| head`) is not an error.
-pub fn out(s: &str) {
+pub fn out(s: &str) -> std::io::Result<()> {
     let mut o = std::io::stdout().lock();
-    let _ = o.write_all(s.as_bytes()).and_then(|()| o.flush());
+    match o.write_all(s.as_bytes()).and_then(|()| o.flush()) {
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        other => other,
+    }
 }
 
 /// A failure on stderr: one JSON object for programs, two lines for people.

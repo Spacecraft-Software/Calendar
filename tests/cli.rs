@@ -101,6 +101,85 @@ fn programs_get_utc_envelopes_and_exit_codes() {
     assert!(tools["data"].as_array().unwrap().iter().any(|t| t["name"] == "event_delete" && t["input_schema"].is_object()));
 }
 
+#[test]
+fn a_dry_run_writes_nothing() {
+    let home = Home::new("dry");
+    let ics = home.0.join("in.ics");
+    std::fs::write(&ics, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:x\r\nDTSTART:20990101T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+        .unwrap();
+    let file = ics.to_str().unwrap();
+    for args in
+        [&["event", "create", "lunch", "--dry-run"][..], &["import", file, "--dry-run"], &[file, "--dry-run"], &["sync", "--dry-run"]]
+    {
+        assert!(home.run(args).status.success(), "{args:?}");
+        assert!(!home.0.join("cal.db").exists(), "{args:?} created the calendar file");
+    }
+}
+
+#[test]
+fn a_saved_event_is_not_reported_as_failed() {
+    let home = Home::new("fields");
+    let o = home.run(&["event", "create", "lunch", "tomorrow", "--fields", "bogus"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert_eq!(home.count(), 1);
+    assert_eq!(home.run(&["agenda", "--fields", "bogus"]).status.code(), Some(2));
+}
+
+#[test]
+fn usage_and_command_names() {
+    let home = Home::new("names");
+    assert_eq!(home.run(&["event"]).status.code(), Some(2));
+    // `--db` comes first here, and its value is not the command.
+    assert_eq!(home.json(&["events", "list"])["metadata"]["command"], "calinator event list");
+    let described = home.json(&["describe"]);
+    let writes =
+        |name: &str| described["data"]["commands"].as_array().unwrap().iter().find(|c| c["command"] == name).unwrap()["writes"].clone();
+    for name in ["update", "account add caldav", "account add icloud"] {
+        assert_eq!(writes(name), true, "{name}");
+    }
+}
+
+/// Feeds accessible mode `input` and returns what it printed.
+fn session(home: &Home, flags: &[&str], input: &str) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_calinator"))
+        .env("CALINATOR_CONFIG", home.0.join("config.toml"))
+        .env("XDG_DATA_HOME", &home.0)
+        .env_remove("AI_AGENT")
+        .env_remove("AGENT")
+        .env_remove("CI")
+        .arg("--db")
+        .arg(home.0.join("cal.db"))
+        .arg("--accessible")
+        .args(flags)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), input.as_bytes()).unwrap();
+    let started = std::time::Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if started.elapsed() > std::time::Duration::from_secs(30) {
+            child.kill().unwrap();
+            panic!("accessible mode hung on {input:?}");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let o = child.wait_with_output().unwrap();
+    String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr)
+}
+
+#[test]
+fn accessible_mode_keeps_dry_run_and_can_ask() {
+    let home = Home::new("linear");
+    assert!(session(&home, &["--dry-run"], "add lunch tomorrow 1pm\nquit\n").contains("Would add"));
+    assert!(!home.0.join("cal.db").exists());
+    // The password prompt reads stdin while the session is reading it too.
+    // Nothing listens on port 1, so this fails at once.
+    let out = session(&home, &[], "account add caldav http://127.0.0.1:1 me\nsecret\nquit\n");
+    assert!(out.contains("[ERROR]"), "{out}");
+}
+
 /// Standard §3.2.2: a build with overflow checks off must say so.
 #[test]
 fn overflow_checks_are_on() {

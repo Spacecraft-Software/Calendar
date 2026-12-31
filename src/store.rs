@@ -6,6 +6,8 @@ use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
+use rusqlite::OpenFlags;
+use rusqlite::backup::Backup;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::edit::Changes;
@@ -94,6 +96,19 @@ impl Store {
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         Self::init(db)
+    }
+
+    /// A throwaway copy in memory, for `--dry-run`: whatever is done to it,
+    /// the file is not created or changed.
+    pub fn open_preview(path: &std::path::Path) -> Result<Self> {
+        let mut copy = Connection::open_in_memory()?;
+        if path.exists() {
+            let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            file.busy_timeout(std::time::Duration::from_secs(5))?;
+            // All pages in one step: the calendar file is small.
+            Backup::new(&file, &mut copy)?.run_to_completion(i32::MAX, std::time::Duration::from_millis(50), None)?;
+        }
+        Self::init(copy)
     }
 
     pub fn open_in_memory() -> Result<Self> {

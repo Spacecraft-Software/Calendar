@@ -124,7 +124,7 @@ calinator event list --from today --to fri --json
 calinator event create "dentist fri 3pm-4pm"
 calinator event edit ID --title "Dentist" --location "Main St 4" --when "fri 3pm-4pm"
 calinator event edit ID --start 2026-11-02T05:30:00Z --scope this --when "10am"      # one instance of a series
-calinator event edit ID --calendar Work                                             # move (with its series)
+calinator event edit ID --calendar Work --scope all                                 # move (with its series)
 calinator event delete ID --start 2026-11-02T05:30:00Z --scope following --yes
 calinator search dentist
 calinator calendar list

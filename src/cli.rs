@@ -270,8 +270,10 @@ struct Ctx {
 }
 
 impl Ctx {
-    fn open(db: &Path) -> Result<Self> {
-        let store = Store::open(db).map_err(|e| Fail::from(Text(format!("cannot open {}: {e}", db.display()))))?;
+    /// `preview` works on a copy in memory, so a dry run writes nothing.
+    fn open(db: &Path, preview: bool) -> Result<Self> {
+        let open = if preview { Store::open_preview } else { Store::open };
+        let store = open(db).map_err(|e| Fail::from(Text(format!("cannot open {}: {e}", db.display()))))?;
         store.ensure_calendar().or_fail()?;
         let settings = Settings::load(&store);
         let zone = settings.zone();
@@ -690,7 +692,7 @@ fn markup(s: &str) -> String {
 
 /// Waybar / Omarchy bar JSON: next event with a countdown.
 pub fn bar(db: &Path) -> Result {
-    let ctx = Ctx::open(db)?;
+    let ctx = Ctx::open(db, false)?;
     if !ctx.settings.show_in_bar {
         return Ok(Done::new(json!({"text": "", "tooltip": "", "class": "off"}), ""));
     }
@@ -726,9 +728,10 @@ pub fn bar(db: &Path) -> Result {
 }
 
 /// Imports a `.ics` file (into `--calendar NAME` or the default calendar) or
-/// subscribes to a link. Returns what happened.
-pub fn import(db: &Path, what: &str, calendar: Option<&str>) -> Result<String> {
-    let mut ctx = Ctx::open(db)?;
+/// subscribes to a link. Returns what happened. With `dry_run` it happens to a
+/// copy of the calendar that is thrown away.
+pub fn import(db: &Path, what: &str, calendar: Option<&str>, dry_run: bool) -> Result<String> {
+    let mut ctx = Ctx::open(db, dry_run)?;
     if crate::webcal::is_link(what) {
         crate::webcal::subscribe(&mut ctx.store, what, ctx.zone).or_fail()
     } else {
@@ -747,7 +750,7 @@ const SYNC_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 fn sync(db: &Path, dry_run: bool) -> Result {
     use crate::sync::runner::{Outcome, summary, sync_all};
     if dry_run {
-        let names: Vec<String> = Ctx::open(db)?.store.accounts().or_fail()?.into_iter().map(|a| a.name).collect();
+        let names: Vec<String> = Ctx::open(db, true)?.store.accounts().or_fail()?.into_iter().map(|a| a.name).collect();
         return Ok(Done::new(json!({"dry_run": true, "accounts": names}), format!("Would sync {} account(s)", names.len())));
     }
     let _spinner = protocols::progress();
@@ -1057,27 +1060,22 @@ pub fn execute(global: &Global, command: &Command) -> Result {
     let db = db_path(global);
     let dry = global.dry_run;
     match command {
-        Command::Agenda { days } => agenda(&Ctx::open(&db)?, *days),
-        Command::Event(EventCommand::List { from, to }) => event_list(&Ctx::open(&db)?, from.as_deref(), to.as_deref()),
-        Command::Event(EventCommand::Create { text, calendar }) => event_create(&mut Ctx::open(&db)?, text, calendar.as_deref(), dry),
-        Command::Event(EventCommand::Edit { pick, change }) => event_edit(&mut Ctx::open(&db)?, pick, change, dry),
-        Command::Event(EventCommand::Delete { pick }) => event_delete(&mut Ctx::open(&db)?, pick, global),
-        Command::Search { text } => search(&Ctx::open(&db)?, text),
-        Command::Calendar { .. } => calendar_list(&Ctx::open(&db)?),
+        Command::Agenda { days } => agenda(&Ctx::open(&db, dry)?, *days),
+        Command::Event(EventCommand::List { from, to }) => event_list(&Ctx::open(&db, dry)?, from.as_deref(), to.as_deref()),
+        Command::Event(EventCommand::Create { text, calendar }) => event_create(&mut Ctx::open(&db, dry)?, text, calendar.as_deref(), dry),
+        Command::Event(EventCommand::Edit { pick, change }) => event_edit(&mut Ctx::open(&db, dry)?, pick, change, dry),
+        Command::Event(EventCommand::Delete { pick }) => event_delete(&mut Ctx::open(&db, dry)?, pick, global),
+        Command::Search { text } => search(&Ctx::open(&db, dry)?, text),
+        Command::Calendar { .. } => calendar_list(&Ctx::open(&db, dry)?),
         Command::Import { what, calendar } => {
-            if dry {
-                return Ok(Done::new(
-                    json!({"dry_run": true, "what": what, "calendar": calendar}),
-                    format!("Would import {}", plain(what)),
-                ));
-            }
-            let m = import(&db, what, calendar.as_deref())?;
-            Ok(Done::new(json!({"message": m}), plain(&m)))
+            let m = import(&db, what, calendar.as_deref(), dry)?;
+            let text = if dry { format!("Dry run, nothing saved. It would report: {}", plain(&m)) } else { plain(&m) };
+            Ok(Done::new(json!({"message": m, "dry_run": dry}), text))
         }
         Command::Sync => sync(&db, dry),
-        Command::Conflict { .. } => conflict_list(&Ctx::open(&db)?),
+        Command::Conflict { .. } => conflict_list(&Ctx::open(&db, dry)?),
         Command::Account { verb } => {
-            let ctx = Ctx::open(&db)?;
+            let ctx = Ctx::open(&db, dry)?;
             match verb {
                 None | Some(AccountCommand::List) => account_list(&ctx),
                 Some(AccountCommand::Add(add)) => account_add(&db, &ctx, add, dry),
