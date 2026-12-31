@@ -691,8 +691,8 @@ fn markup(s: &str) -> String {
 }
 
 /// Waybar / Omarchy bar JSON: next event with a countdown.
-pub fn bar(db: &Path) -> Result {
-    let ctx = Ctx::open(db, false)?;
+pub fn bar(db: &Path, preview: bool) -> Result {
+    let ctx = Ctx::open(db, preview)?;
     if !ctx.settings.show_in_bar {
         return Ok(Done::new(json!({"text": "", "tooltip": "", "class": "off"}), ""));
     }
@@ -919,7 +919,7 @@ fn account_add(db: &Path, ctx: &Ctx, add: &AddCommand, dry_run: bool) -> Result 
         AddCommand::Vdir { folder, email } => {
             let mail = addresses(email)?;
             let path = crate::sync::vdir::expand(folder).to_string_lossy().into_owned();
-            let n = crate::sync::vdir::Vdir::new(&path).calendars().or_fail()?.len();
+            let n = crate::sync::vdir::Vdir::new(&path).folders().or_fail()?.len();
             if n == 0 {
                 return Err(Fail::new(Code::NotFound, "no calendar folders there", "use the \"path\" from vdirsyncer's config"));
             }
@@ -1016,8 +1016,8 @@ fn account_remove(ctx: Ctx, id: &str, global: &Global) -> Result {
     Ok(Done::new(data, format!("Removed {} from this computer (nothing was deleted in {place}).", plain(&a.name))))
 }
 
-fn doctor(db: &Path) -> Done {
-    let checks = crate::doctor::run(db);
+fn doctor(db: &Path, preview: bool) -> Done {
+    let checks = crate::doctor::run(db, preview);
     let text: Vec<String> =
         checks.iter().map(|c| format!("{:<7}{:<17} {}", if c.ok { "[OK]" } else { "[WARN]" }, c.name, plain(&c.detail))).collect();
     let data = checks.iter().map(|c| json!({"ok": c.ok, "name": c.name, "detail": c.detail})).collect();
@@ -1051,7 +1051,8 @@ fn daemon(db: &Path, custom_db: bool, install: bool, uninstall: bool, dry_run: b
 
 /// The database a command works on.
 pub fn db_path(global: &Global) -> PathBuf {
-    global.db.clone().unwrap_or_else(|| crate::store::data_dir().join("calinator.db"))
+    let folder = if global.dry_run { crate::store::data_path } else { crate::store::data_dir };
+    global.db.clone().unwrap_or_else(|| folder().join("calinator.db"))
 }
 
 /// Runs one headless command. The app, `update`, `schema`, `describe` and
@@ -1082,8 +1083,8 @@ pub fn execute(global: &Global, command: &Command) -> Result {
                 Some(AccountCommand::Remove { id }) => account_remove(ctx, id, global),
             }
         }
-        Command::Bar => bar(&db),
-        Command::Doctor => Ok(doctor(&db)),
+        Command::Bar => bar(&db, dry),
+        Command::Doctor => Ok(doctor(&db, dry)),
         Command::Daemon { install, uninstall } => daemon(&db, global.db.is_some(), *install, *uninstall, dry),
         Command::Update | Command::Schema | Command::Describe | Command::Mcp => {
             Err(Fail::usage("that command is not headless", "calinator --help"))

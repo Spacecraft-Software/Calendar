@@ -23,6 +23,9 @@ impl Home {
             .env("CALINATOR_CONFIG", self.0.join("config.toml"))
             .env("XDG_DATA_HOME", &self.0)
             .env("TZ", "UTC")
+            // The host's accessibility settings must not change what is tested.
+            .env("TERM", "xterm")
+            .env_remove("SPACECRAFT_A11Y")
             .arg("--db")
             .arg(self.0.join("cal.db"))
             .args(args)
@@ -177,7 +180,69 @@ fn accessible_mode_keeps_dry_run_and_can_ask() {
     // The password prompt reads stdin while the session is reading it too.
     // Nothing listens on port 1, so this fails at once.
     let out = session(&home, &[], "account add caldav http://127.0.0.1:1 me\nsecret\nquit\n");
-    assert!(out.contains("[ERROR]"), "{out}");
+    // The password went to the command: it was not read as another line.
+    assert!(out.contains("[ERROR]") && !out.contains("did not understand"), "{out}");
+}
+
+/// Calls one MCP tool and returns its result.
+fn mcp(home: &Home, flags: &[&str], name: &str, arguments: Value) -> Value {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_calinator"))
+        .env("CALINATOR_CONFIG", home.0.join("config.toml"))
+        .env("XDG_DATA_HOME", &home.0)
+        .arg("--db")
+        .arg(home.0.join("cal.db"))
+        .args(flags)
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let call = serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}});
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), format!("{call}\n").as_bytes()).unwrap();
+    serde_json::from_slice::<Value>(&child.wait_with_output().unwrap().stdout).unwrap()["result"].clone()
+}
+
+#[test]
+fn mcp_keeps_previews() {
+    let home = Home::new("mcp");
+    let lunch = serde_json::json!({"text": ["lunch"]});
+    assert_eq!(mcp(&home, &["--dry-run"], "event_create", lunch)["isError"], false);
+    assert!(!home.0.join("cal.db").exists());
+    let refused = mcp(&home, &[], "event_create", serde_json::json!({"text": ["lunch"], "dry_run": "true"}));
+    assert_eq!(refused["isError"], true);
+    assert!(!home.0.join("cal.db").exists());
+}
+
+#[test]
+fn previews_leave_no_files_behind() {
+    let home = Home::new("nofiles");
+    for args in [&["event", "create", "lunch", "--dry-run"][..], &["bar", "--dry-run"], &["--bar", "--dry-run"]] {
+        // No --db: the default place must not be created.
+        let o = Command::new(env!("CARGO_BIN_EXE_calinator"))
+            .env("CALINATOR_CONFIG", home.0.join("config.toml"))
+            .env("XDG_DATA_HOME", &home.0)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert!(!home.0.join("calinator").exists(), "{args:?}");
+    }
+    // After `--`, `--bar` is a file name, not the command.
+    let o = home.run(&["import", "--", "--bar"]);
+    assert!(error(&o)["message"].as_str().unwrap().contains("--bar"), "{o:?}");
+}
+
+#[test]
+fn csv_carries_no_escape_codes() {
+    let home = Home::new("csv");
+    let ics = home.0.join("in.ics");
+    std::fs::write(&ics, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:x\u{1b}]0;y\u{7}\r\nDTSTART:20990101T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+        .unwrap();
+    home.json(&["import", ics.to_str().unwrap()]);
+    let o = home.run(&["event", "list", "--from", "2099-01-01", "--format", "csv"]);
+    let out = String::from_utf8(o.stdout).unwrap();
+    assert!(out.contains("]0;y"), "{out}");
+    assert!(!out.chars().any(|c| c.is_control() && c != '\n'), "{out:?}");
 }
 
 /// Standard §3.2.2: a build with overflow checks off must say so.

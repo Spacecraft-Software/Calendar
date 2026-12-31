@@ -159,11 +159,13 @@ fn argv(command: &str, args: &Map<String, Value>) -> Result<Vec<String>, Fail> {
     let mut positional = Vec::new();
     let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), String::from);
     for (key, value) in args {
-        if (key == "dry_run" || key == "yes") && value == &Value::Bool(true) {
-            flags.push(format!("--{}", key.replace('_', "-")));
-            continue;
-        }
+        // A flag that is not a boolean is refused: dropping `"true"` would run
+        // for real what was meant as a preview.
+        let not_boolean = || Fail::usage(format!("“{key}” is true or false"), "calinator schema --json");
         if key == "dry_run" || key == "yes" {
+            if value.as_bool().ok_or_else(not_boolean)? {
+                flags.push(format!("--{}", key.replace('_', "-")));
+            }
             continue;
         }
         let a = node
@@ -177,10 +179,12 @@ fn argv(command: &str, args: &Map<String, Value>) -> Result<Vec<String>, Fail> {
         if a.is_positional() {
             positional.push((a.get_index().unwrap_or(usize::MAX), values));
         } else if let Some(long) = a.get_long() {
-            match a.get_action() {
-                ArgAction::SetTrue if value == &Value::Bool(true) => flags.push(format!("--{long}")),
-                ArgAction::SetTrue => {}
-                _ => flags.extend(values.iter().map(|v| format!("--{long}={v}"))),
+            if matches!(a.get_action(), ArgAction::SetTrue) {
+                if value.as_bool().ok_or_else(not_boolean)? {
+                    flags.push(format!("--{long}"));
+                }
+            } else {
+                flags.extend(values.iter().map(|v| format!("--{long}={v}")));
             }
         }
     }
@@ -193,7 +197,7 @@ fn argv(command: &str, args: &Map<String, Value>) -> Result<Vec<String>, Fail> {
 }
 
 /// Runs a tool call in a child process, so its output cannot mix with the protocol.
-fn call(db: Option<&Path>, params: &Value) -> Value {
+fn call(db: Option<&Path>, dry_run: bool, params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or_default();
     let found = tools().into_iter().find(|t| t.0 == name && !NOT_MCP.contains(&t.1.as_str()));
     let result = found.ok_or_else(|| Fail::usage(format!("no tool {name}"), "calinator describe")).and_then(|t| {
@@ -203,6 +207,9 @@ fn call(db: Option<&Path>, params: &Value) -> Value {
         p.arg("--json");
         if let Some(db) = db {
             p.arg("--db").arg(db);
+        }
+        if dry_run {
+            p.arg("--dry-run");
         }
         p.args(line).stdin(Stdio::null()).output().map_err(|e| Fail::usage(e.to_string(), ""))
     });
@@ -217,7 +224,7 @@ fn call(db: Option<&Path>, params: &Value) -> Value {
 }
 
 /// One JSON-RPC request; `None` for notifications, which get no answer.
-fn answer(db: Option<&Path>, request: &Value) -> Option<Value> {
+fn answer(db: Option<&Path>, dry_run: bool, request: &Value) -> Option<Value> {
     let id = request.get("id")?.clone();
     let params = &request["params"];
     let result = match request["method"].as_str().unwrap_or_default() {
@@ -232,7 +239,7 @@ fn answer(db: Option<&Path>, request: &Value) -> Option<Value> {
             .filter(|t| !NOT_MCP.contains(&t.1.as_str()))
             .map(|(name, _, description, schema)| json!({"name": name, "description": description, "inputSchema": schema}))
             .collect::<Vec<_>>()})),
-        "tools/call" => Ok(call(db, params)),
+        "tools/call" => Ok(call(db, dry_run, params)),
         other => Err(json!({"code": -32601, "message": format!("no method {other}")})),
     };
     Some(match result {
@@ -243,7 +250,7 @@ fn answer(db: Option<&Path>, request: &Value) -> Option<Value> {
 
 /// Serves MCP over stdin and stdout, one message per line, until stdin ends.
 /// Requests are answered in order: calendar writes must not overlap.
-pub fn serve(db: Option<&Path>) -> std::io::Result<()> {
+pub fn serve(db: Option<&Path>, dry_run: bool) -> std::io::Result<()> {
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().lines() {
         let line = line?;
@@ -251,7 +258,7 @@ pub fn serve(db: Option<&Path>) -> std::io::Result<()> {
             continue;
         }
         let reply = match serde_json::from_str::<Value>(&line) {
-            Ok(request) => answer(db, &request),
+            Ok(request) => answer(db, dry_run, &request),
             Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": e.to_string()}})),
         };
         if let Some(reply) = reply {
@@ -272,7 +279,7 @@ mod tests {
         for n in WRITES.iter().chain(&DESTRUCTIVE).chain(&NOT_MCP) {
             assert!(names.iter().any(|x| x == n), "{n} is not a command");
         }
-        let listed = answer(None, &json!({"id": 1, "method": "tools/list"})).unwrap();
+        let listed = answer(None, false, &json!({"id": 1, "method": "tools/list"})).unwrap();
         let listed = listed["result"]["tools"].to_string();
         assert!(listed.contains("\"event_delete\"") && !listed.contains("caldav"));
     }

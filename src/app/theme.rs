@@ -79,7 +79,7 @@ fn theme_of(r: Resolved) -> Theme {
 /// Every theme for the picker: the system's, Match Omarchy (when installed),
 /// mono, then the built-in ones.
 pub fn all() -> Vec<Theme> {
-    let mut system = load(steelbore::SYSTEM);
+    let mut system = preview(steelbore::SYSTEM);
     system.label = format!("System: {}", system.label);
     system.id = steelbore::SYSTEM.into();
     let mut v = vec![system];

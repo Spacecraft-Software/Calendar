@@ -184,8 +184,10 @@ fn csv(data: &Value) -> String {
     keys.sort_unstable();
     keys.dedup();
     let cell = |s: String| {
+        // Event text comes from other people: no escape codes into a terminal.
+        let s: String = s.chars().map(|c| if c.is_control() && !matches!(c, '\n' | '\t') { ' ' } else { c }).collect();
         // A leading = + - @ would run as a formula in a spreadsheet.
-        let s = if s.starts_with(['=', '+', '-', '@']) { format!("'{s}") } else { s };
+        let s = if s.starts_with(['=', '+', '-', '@', '\t']) { format!("'{s}") } else { s };
         if s.contains([',', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
     };
     let line = |cells: Vec<String>| cells.into_iter().map(cell).collect::<Vec<_>>().join(",") + "\n";

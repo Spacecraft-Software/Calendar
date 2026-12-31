@@ -40,17 +40,15 @@ fn invocation() -> Result<Invocation, Fail> {
     if args.iter().any(|a| a.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r'))) {
         return Err(Fail::usage("an argument holds a control character", "calinator --help"));
     }
-    // `--bar` is what Waybar configs call.
-    for a in &mut args {
-        if a == "--bar" {
-            *a = "bar".into();
-        }
-    }
     let file = |a: &String| a.ends_with(".ics") || a.starts_with("webcal") || a.starts_with("file://");
     // The first word that is neither an option nor an option's value.
     let mut at = 1;
-    while args.get(at).is_some_and(|a| a.starts_with('-')) {
+    while args.get(at).is_some_and(|a| a.starts_with('-') && a != "--bar") {
         at += if TAKES_VALUE.contains(&args[at].as_str()) { 2 } else { 1 };
+    }
+    // `--bar` is what Waybar configs call; only where a command goes.
+    if args.get(at).is_some_and(|a| a == "--bar") {
+        args[at] = "bar".into();
     }
     let open = args.get(at).is_some_and(file).then(|| args.remove(at));
     Ok(Invocation { args, open })
@@ -189,7 +187,7 @@ fn run(invocation: Invocation) -> i32 {
         },
         Some(Command::Schema) => Ok(introspect::schema(provider.as_deref())),
         Some(Command::Describe) => Ok(introspect::describe()),
-        Some(Command::Mcp) => match introspect::serve(global.db.as_deref()) {
+        Some(Command::Mcp) => match introspect::serve(global.db.as_deref(), global.dry_run) {
             Ok(()) => return 0,
             Err(e) => Err(Fail::from(Text(e))),
         },

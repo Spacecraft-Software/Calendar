@@ -28,9 +28,11 @@ fn bus_has(name: &str) -> Result<bool, String> {
     proxy.name_has_owner(n).map_err(|e| e.to_string())
 }
 
-pub fn run(db: &Path) -> Vec<Check> {
+/// With `preview`, the calendar file is read into memory and not written.
+pub fn run(db: &Path, preview: bool) -> Vec<Check> {
     let mut out = Vec::new();
-    let store = match Store::open(db) {
+    let open = if preview { Store::open_preview } else { Store::open };
+    let store = match open(db) {
         Ok(s) => s,
         Err(e) => {
             out.push(check(false, "Calendar file", format!("{}: {e}", db.display())));

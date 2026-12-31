@@ -31,12 +31,17 @@ fn places(tx: &rusqlite::Transaction, uids: &BTreeSet<String>) -> Result<HashSet
     Ok(out)
 }
 
-/// `$XDG_DATA_HOME/calinator`, created on demand, readable only by the user.
-pub fn data_dir() -> PathBuf {
+/// `$XDG_DATA_HOME/calinator`, without creating it.
+pub fn data_path() -> PathBuf {
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"));
-    let d = base.join("calinator");
+    base.join("calinator")
+}
+
+/// [`data_path`], created on demand, readable only by the user.
+pub fn data_dir() -> PathBuf {
+    let d = data_path();
     let _ = std::fs::create_dir_all(&d);
     let _ = std::fs::set_permissions(&d, std::os::unix::fs::PermissionsExt::from_mode(0o700));
     d
