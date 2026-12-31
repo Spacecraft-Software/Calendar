@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! What the sync engine remembers in the store: accounts, the server copy of
 //! each object, the upload queue, sync tokens and conflicts.
 

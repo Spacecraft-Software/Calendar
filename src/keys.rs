@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Actions and their keys. Every action is remappable (Settings → Keys).
 //! Same design as Todonator's keymap. Keys in the "Invites" group only work
 //! in the invites tray, so they may reuse keys of other groups.

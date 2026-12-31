@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Stepan Manookian
+# SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+# SPDX-License-Identifier: GPL-3.0-or-later AND MIT
+
 name: Release
 
 on:
@@ -26,6 +30,7 @@ jobs:
         run: |
           mkdir dist
           cp target/release/calinator packaging/calinator.desktop LICENSE README.md dist/
+          cp LICENSES/MIT.txt dist/LICENSE.MIT
           cp docs/logo/calinator.svg dist/calinator.svg
           # This version's part of CHANGELOG.md is the release note (Calinator shows it on U).
           awk -v v="## $GITHUB_REF_NAME" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
@@ -67,6 +72,7 @@ jobs:
       - name: Package
         run: |
           cp LICENSE README.md dist/
+          cp LICENSES/MIT.txt dist/LICENSE.MIT
           tar -czf calinator-universal-macos.tar.gz -C dist .
           shasum -a 256 calinator-universal-macos.tar.gz > calinator-universal-macos.tar.gz.sha256
       - name: Publish

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Editing and deleting repeating events with three scopes: this event, this
 //! and following, all events. Pure functions: they return the rows to save
 //! and delete, so the same code serves the app, the CLI and sync.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Upstream palettes for the built-in themes. Colors come from each
 //! project's published palette; roles are worked out in `derive`.
 

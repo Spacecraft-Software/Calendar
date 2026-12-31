@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Stepan Manookian
+# SPDX-License-Identifier: MIT
+
 name: Audit
 
 # Checks Cargo.lock against the RustSec advisory database

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Repeating events: turn stored events into the occurrences in a time window.
 //! RRULE, RDATE, EXDATE and overrides; instances keep their wall-clock time
 //! across DST in the event's own zone.

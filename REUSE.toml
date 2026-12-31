@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+version = 1
+
+[[annotations]]
+path = [
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "CREDITS.md",
+    "NOTICE.md",
+    "PLAN.md",
+    "SECURITY.md",
+    "SKILL.md",
+]
+SPDX-FileCopyrightText = ["2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = [
+    "crates/themes/README.md",
+    "docs/LAUNCH.md",
+    "docs/crosspost-devto.md",
+    "docs/crosspost-substack.md",
+    "docs/demo/calinator-demo.gif",
+    "docs/demo/calinator-demo.mp4",
+    "docs/google-verification/README.md",
+    "docs/google-verification/demo-video.md",
+    "docs/google-verification/homepage.md",
+    "docs/google-verification/privacy-policy.md",
+    "docs/google-verification/reply-2026-11-18.md",
+    "docs/google-verification/reply-2026-11-20.md",
+    "docs/google-verification/scopes.md",
+    "docs/logo/calinator-120.png",
+    "docs/logo/calinator-512.png",
+    "docs/logo/calinator.svg",
+    "docs/screenshots/agenda-latte.png",
+    "docs/screenshots/month-omarchy.png",
+    "docs/screenshots/omarchy-gruvbox.png",
+    "docs/screenshots/omarchy-switched-to-latte.png",
+    "docs/screenshots/quickadd-catppuccin.png",
+    "docs/screenshots/scope-omarchy.png",
+    "docs/screenshots/settings-omarchy.png",
+    "docs/screenshots/week-catppuccin.png",
+    "docs/screenshots/week-omarchy.png",
+    "flake.lock",
+]
+SPDX-FileCopyrightText = ["2026 Stepan Manookian"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+    "CHANGELOG.md",
+    "Cargo.lock",
+    "README.md",
+]
+SPDX-FileCopyrightText = ["2026 Stepan Manookian", "2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>"]
+SPDX-License-Identifier = "GPL-3.0-or-later AND MIT"

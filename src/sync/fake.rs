@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! An in-memory calendar server for tests: behaves like a CalDAV server with
 //! sync tokens and ETags, and can be switched offline.
 

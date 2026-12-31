@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Stepan Manookian
+# SPDX-License-Identifier: MIT
 # Records the Google verification demo video. Runs Calinator in a separate,
 # empty data folder (your real calendar file is not used), types every key
 # itself, and shows each change in Google Calendar in the browser.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! CalDAV events (RFC 4791): account discovery (RFC 6764), delta sync with
 //! sync-collection (RFC 6578) and object writes guarded by ETags. Objects are
 //! iCalendar text, read and written by [`crate::ical`].

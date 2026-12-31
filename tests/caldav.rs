@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! CalDAV against a live Radicale at 127.0.0.1:5233 (user `test`/`test`).
 //! Each test makes its own calendar. Without the server the tests pass
 //! without doing anything.

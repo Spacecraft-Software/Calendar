@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Google and Microsoft sign-in: OAuth 2.0 for installed apps (authorization
 //! code + PKCE S256), with the browser sent back to a one-shot listener on
 //! the loopback address (`http://127.0.0.1:<port>/`, or `localhost` where the

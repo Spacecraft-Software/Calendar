@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Settings (every setting, calendars and keys) and the live theme picker.
 
 use crossterm::event::{KeyCode, KeyEvent};

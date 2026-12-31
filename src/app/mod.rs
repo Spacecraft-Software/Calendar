@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! The TUI: state, keys, main loop.
 
 mod accounts;
@@ -6,6 +9,7 @@ mod draw;
 mod editor;
 pub mod input;
 mod prefs;
+mod term;
 pub mod theme;
 
 use std::path::Path;
@@ -1092,9 +1096,11 @@ impl App {
 
     fn mouse(&mut self, m: crossterm::event::MouseEvent) {
         if self.dialog.is_some() || self.moving.is_some() {
+            term::pointer(false);
             return;
         }
         match m.kind {
+            MouseEventKind::Moved => term::pointer(self.hit.at(m.column, m.row).is_some()),
             MouseEventKind::Down(MouseButton::Left) => {
                 if let Some((d, slot)) = self.hit.at(m.column, m.row) {
                     self.focus = Focus::Main;
@@ -1216,14 +1222,13 @@ pub fn run(store: Store, db: &Path, message: Option<String>) -> std::io::Result<
     let (tx, rx) = channel();
     app.sync_now = Some(crate::daemon::Background::spawn(db, tx));
     app.background = Some(rx);
-    let mut terminal = ratatui::init();
-    crossterm::execute!(std::io::stdout(), crossterm::event::EnableMouseCapture)?;
+    let mut screen = term::Screen::enter()?;
     let mut last_day = app.today();
     // Draw only when something changed: a frame goes through every event.
     let mut dirty = true;
     let mut drawn_minute = 0;
     let result = (|| {
-        while !app.quit {
+        while !app.quit && !screen.stopped() {
             if app.today() != last_day {
                 // Past midnight: someone looking at today keeps seeing today.
                 if app.day == last_day {
@@ -1237,11 +1242,12 @@ pub fn run(store: Store, db: &Path, message: Option<String>) -> std::io::Result<
             // The now line and the countdown move once a minute.
             let minute = app.now().timestamp().div_euclid(60);
             if dirty || minute != drawn_minute {
-                terminal.draw(|f| draw::draw(f, &mut app))?;
+                screen.terminal.draw(|f| draw::draw(f, &mut app))?;
                 dirty = false;
                 drawn_minute = minute;
             }
-            if event::poll(Duration::from_millis(250))? {
+            // A signal interrupts the wait; that is not an error.
+            if event::poll(Duration::from_millis(250)).or_else(|e| if screen.stopped() { Ok(false) } else { Err(e) })? {
                 let ev = event::read()?;
                 // Moving the mouse does nothing, so it needs no redraw.
                 dirty |= !matches!(ev, TermEvent::Mouse(m) if m.kind == MouseEventKind::Moved);
@@ -1252,13 +1258,12 @@ pub fn run(store: Store, db: &Path, message: Option<String>) -> std::io::Result<
                 }
             }
             if std::mem::take(&mut app.open_editor) {
-                run_editor(&mut app, &mut terminal);
+                run_editor(&mut app, &mut screen);
             }
         }
         Ok(())
     })();
-    let _ = crossterm::execute!(std::io::stdout(), crossterm::event::DisableMouseCapture);
-    ratatui::restore();
+    drop(screen);
     if let (Ok(()), Some(exe)) = (&result, app.restart.take()) {
         // Start the new version in this terminal, on the same calendar file
         // (not with the other arguments: an opened .ics file was imported already).
@@ -1271,14 +1276,9 @@ pub fn run(store: Store, db: &Path, message: Option<String>) -> std::io::Result<
 
 /// Hands the terminal to `$EDITOR` for the open form's title and notes, then
 /// takes it back.
-fn run_editor(app: &mut App, terminal: &mut ratatui::DefaultTerminal) {
+fn run_editor(app: &mut App, screen: &mut term::Screen) {
     let Some(text) = app.dialog.as_ref().and_then(dialogs::editor_text) else { return };
-    let _ = crossterm::execute!(std::io::stdout(), crossterm::event::DisableMouseCapture);
-    ratatui::restore();
-    let result = editor::edit(&text);
-    let _ = crossterm::terminal::enable_raw_mode();
-    let _ = crossterm::execute!(std::io::stdout(), crossterm::terminal::EnterAlternateScreen, crossterm::event::EnableMouseCapture);
-    let _ = terminal.clear();
+    let result = screen.suspend(|| editor::edit(&text));
     match result {
         Ok(saved) => {
             if let Some(d) = app.dialog.as_mut() {
@@ -1619,7 +1619,7 @@ mod tests {
 
     #[test]
     fn update_window_fits_its_text_and_scrolls_long_notes() {
-        let cmd = "curl -fsSL https://raw.githubusercontent.com/smanookian/calinator/main/install.sh | sh";
+        let cmd = crate::update::INSTALL_CMD;
         let manual = || {
             dialogs::UpdateState::Manual(crate::update::Manual {
                 why: "Calinator can't find its own program file.".into(),

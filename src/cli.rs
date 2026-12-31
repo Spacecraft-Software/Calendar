@@ -1,55 +1,267 @@
-//! Headless commands for scripts and the bar. `--json` everywhere.
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::path::Path;
+//! The command line: parsing, and every command that works without the app.
+
+use std::io::{IsTerminal, Write};
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use chrono_tz::Tz;
+use clap::{Args, CommandFactory, Parser, Subcommand};
 use serde_json::{Value, json};
 
 use crate::edit::{self, Changes, Scope, Target};
 use crate::model::{Event, Occurrence, new_id};
+pub use crate::output::plain;
+use crate::output::{Code, Done, Fail, Text, utc};
+use crate::protocols;
 use crate::settings::Settings;
 use crate::store::Store;
 use crate::{quickadd, recur, tz};
 
-pub const HELP: &str = "Calinator: a terminal calendar.
+type Result<T = Done, E = Fail> = std::result::Result<T, E>;
 
-Usage:
-  calinator                         open the app
-  calinator agenda [--days N] [--json]
-  calinator events list [--from DAY] [--to DAY] [--json]
-  calinator events create TEXT [--calendar NAME] [--json]
-      e.g. calinator events create \"lunch with Sarah tomorrow 1pm\"
-  calinator events delete ID [--start TIME] [--scope this|following|all]
-  calinator events edit ID [--title T] [--description D] [--location L]
-      [--when \"fri 3pm-4pm\"] [--calendar NAME] [--start TIME] [--scope this|following|all] [--notify]
-      e.g. calinator events edit ID --when \"tomorrow 10am\" --location \"Room 4\"
-  calinator search TEXT [--json]
-  calinator calendars [--json]
-  calinator import FILE.ics [--calendar NAME]
-                                    add a file's events to a calendar
-  calinator import webcal://…       subscribe to a calendar link
-  calinator sync [--json]           sync every account now
-  calinator conflicts [--json]      edits a server's version replaced
-  calinator accounts [--json]       list accounts
-  calinator accounts add caldav URL USER     (password on stdin)
-  calinator accounts add icloud APPLE_ID     (app password on stdin)
-  calinator accounts add vdir FOLDER [--email EMAIL]
-                                    a folder vdirsyncer syncs (repeatable --email)
-  calinator accounts remove ID
-  calinator --bar                   next event for the Omarchy bar / Waybar
-  calinator doctor                  check that everything works
-  calinator update                  install the newest version
-  calinator daemon [--install | --uninstall]
-                                    reminders with the app closed
+const EXAMPLES: &str = "Examples:
+  calinator                                     open the app
+  calinator agenda --days 3
+  calinator agenda --json                       the same, for programs
+  calinator event create lunch with Sarah tomorrow 1pm
+  calinator event delete ID --scope this --start 2026-11-02T05:30:00Z --yes
 
-Options:
-  --db FILE     use another calendar file
-  --version     show the version
+Days: today, tomorrow, fri, nov 20, 2026-11-20.
+Exit codes: 0 done, 1 failed, 2 usage, 3 not found, 4 not allowed, 5 conflict.
 
-Days: today, tomorrow, fri, nov 20, 2026-11-20.";
+https://github.com/Spacecraft-Software/calinator
+Maintained by Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>";
 
-pub type Result<T, E = String> = std::result::Result<T, E>;
+#[derive(Debug, Parser)]
+#[command(name = "calinator", about = "A terminal calendar.", after_help = EXAMPLES, disable_version_flag = true)]
+pub struct Cli {
+    #[command(flatten)]
+    pub global: Global,
+    #[command(subcommand)]
+    pub command: Option<Command>,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct Global {
+    /// Use another calendar file
+    #[arg(long, global = true, value_name = "FILE")]
+    pub db: Option<PathBuf>,
+    /// Same as --format json
+    #[arg(long, global = true)]
+    pub json: bool,
+    /// json, jsonl, yaml, csv or explore; `schema` also takes anthropic, openai, gemini, mcp
+    #[arg(long, global = true, value_name = "FORMAT")]
+    pub format: Option<String>,
+    /// Keep only these fields
+    #[arg(long, global = true, value_delimiter = ',')]
+    pub fields: Vec<String>,
+    /// Say what would happen; change nothing
+    #[arg(long, global = true)]
+    pub dry_run: bool,
+    /// Don't ask before deleting
+    #[arg(long, short = 'y', visible_alias = "force", global = true)]
+    pub yes: bool,
+    /// Say more on stderr
+    #[arg(long, short, global = true, conflicts_with = "quiet")]
+    pub verbose: bool,
+    /// Only errors on stderr
+    #[arg(long, short, global = true)]
+    pub quiet: bool,
+    /// Theme for this run of the app, e.g. steelbore-dawn
+    #[arg(long, global = true, value_name = "SLUG")]
+    pub theme: Option<String>,
+    /// No color (commands print none; the app uses its mono theme)
+    #[arg(long, global = true)]
+    pub no_color: bool,
+    /// never, always or auto
+    #[arg(long, global = true, value_name = "WHEN", value_parser = ["never", "always", "auto"])]
+    pub color: Option<String>,
+    /// End each record with NUL
+    #[arg(long, short = '0', global = true)]
+    pub print0: bool,
+    /// Times are never relative here; accepted for scripts
+    #[arg(long, global = true)]
+    pub absolute_time: bool,
+    /// Plain line-by-line mode, for screen readers
+    #[arg(long, global = true, overrides_with = "no_accessible")]
+    pub accessible: bool,
+    /// Turn accessible mode off
+    #[arg(long, global = true)]
+    pub no_accessible: bool,
+    /// Terminal protocols to force, e.g. -all,+progress
+    #[arg(long, global = true, value_name = "LIST", allow_hyphen_values = true)]
+    pub term_protocols: Option<String>,
+    /// Show the version
+    #[arg(long, short = 'V', global = true)]
+    pub version: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Events from today on
+    Agenda {
+        /// How many days
+        #[arg(long, default_value_t = 7)]
+        days: i64,
+    },
+    /// List, create, edit or delete events
+    #[command(subcommand, visible_alias = "events")]
+    Event(EventCommand),
+    /// Find events by title, place or notes
+    Search {
+        #[arg(required = true)]
+        text: Vec<String>,
+    },
+    /// List calendars
+    #[command(visible_alias = "calendars")]
+    Calendar {
+        #[command(subcommand)]
+        verb: Option<ListOnly>,
+    },
+    /// Add a .ics file's events, or subscribe to a webcal:// link
+    Import {
+        what: String,
+        #[arg(long)]
+        calendar: Option<String>,
+    },
+    /// Sync every account now
+    Sync,
+    /// Edits a server's version replaced
+    #[command(visible_alias = "conflicts")]
+    Conflict {
+        #[command(subcommand)]
+        verb: Option<ListOnly>,
+    },
+    /// List, add or remove accounts
+    #[command(visible_alias = "accounts")]
+    Account {
+        #[command(subcommand)]
+        verb: Option<AccountCommand>,
+    },
+    /// Next event for a status bar (Waybar JSON)
+    Bar,
+    /// Check that everything works
+    Doctor,
+    /// Install the newest version
+    Update,
+    /// Reminders with the app closed
+    Daemon {
+        #[arg(long, conflicts_with = "uninstall")]
+        install: bool,
+        #[arg(long)]
+        uninstall: bool,
+    },
+    /// JSON Schema of every command
+    Schema,
+    /// What this program can do, as JSON
+    Describe,
+    /// Serve these commands over MCP (stdio)
+    Mcp,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ListOnly {
+    /// List them
+    List,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum EventCommand {
+    /// Events between two days
+    List {
+        #[arg(long)]
+        from: Option<String>,
+        #[arg(long)]
+        to: Option<String>,
+    },
+    /// Add an event from plain words
+    #[command(visible_alias = "add")]
+    Create {
+        #[arg(required = true)]
+        text: Vec<String>,
+        #[arg(long)]
+        calendar: Option<String>,
+    },
+    /// Change an event, one instance or a series
+    Edit {
+        #[command(flatten)]
+        pick: Pick,
+        #[command(flatten)]
+        change: Change,
+    },
+    /// Delete an event
+    Delete {
+        #[command(flatten)]
+        pick: Pick,
+    },
+}
+
+#[derive(Debug, Args)]
+pub struct Pick {
+    pub id: String,
+    /// The instance_start of one instance of a series
+    #[arg(long)]
+    pub start: Option<String>,
+    /// this, following or all; required for a repeating event
+    #[arg(long, value_parser = ["this", "following", "all"])]
+    pub scope: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct Change {
+    #[arg(long)]
+    pub title: Option<String>,
+    #[arg(long)]
+    pub description: Option<String>,
+    #[arg(long)]
+    pub location: Option<String>,
+    /// Words like "fri 3pm-4pm"
+    #[arg(long)]
+    pub when: Option<String>,
+    #[arg(long)]
+    pub calendar: Option<String>,
+    /// Email the guests
+    #[arg(long)]
+    pub notify: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AccountCommand {
+    /// Accounts and their sync state
+    List,
+    /// Add an account
+    #[command(subcommand)]
+    Add(AddCommand),
+    /// Forget an account (nothing is deleted on the server)
+    Remove { id: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AddCommand {
+    /// A CalDAV server; the password is read from stdin
+    Caldav { url: String, user: String },
+    /// iCloud; the app password is read from stdin
+    Icloud { apple_id: String },
+    /// A folder vdirsyncer syncs
+    Vdir {
+        folder: String,
+        #[arg(long, value_name = "EMAIL")]
+        email: Vec<String>,
+    },
+}
+
+impl<T, E: std::fmt::Display> OrFail<T> for std::result::Result<T, E> {
+    fn or_fail(self) -> Result<T> {
+        self.map_err(|e| Fail::from(Text(e)))
+    }
+}
+
+trait OrFail<T> {
+    fn or_fail(self) -> Result<T>;
+}
 
 struct Ctx {
     store: Store,
@@ -59,25 +271,25 @@ struct Ctx {
 
 impl Ctx {
     fn open(db: &Path) -> Result<Self> {
-        let store = Store::open(db).map_err(|e| format!("cannot open {}: {e}", db.display()))?;
-        store.ensure_calendar().map_err(|e| e.to_string())?;
+        let store = Store::open(db).map_err(|e| Fail::from(Text(format!("cannot open {}: {e}", db.display()))))?;
+        store.ensure_calendar().or_fail()?;
         let settings = Settings::load(&store);
         let zone = settings.zone();
         Ok(Ctx { store, settings, zone })
     }
 
     fn shown_events(&self) -> Result<Vec<Event>> {
-        let cals = self.store.calendars().map_err(|e| e.to_string())?;
+        let cals = self.store.calendars().or_fail()?;
         let on: Vec<&str> = cals.iter().filter(|c| c.enabled).map(|c| c.id.as_str()).collect();
-        let events = self.settings.without_hidden(self.store.events().map_err(|e| e.to_string())?, &cals);
+        let events = self.settings.without_hidden(self.store.events().or_fail()?, &cals);
         Ok(events.into_iter().filter(|e| on.contains(&e.calendar.as_str())).collect())
     }
 
     /// Events that count for "next" (`--bar`): shown calendars less `next_skip_calendars`.
     fn next_events(&self) -> Result<Vec<Event>> {
-        let cals = self.store.calendars().map_err(|e| e.to_string())?;
+        let cals = self.store.calendars().or_fail()?;
         let on = self.settings.next_calendars(&cals);
-        let events = self.settings.without_hidden(self.store.events().map_err(|e| e.to_string())?, &cals);
+        let events = self.settings.without_hidden(self.store.events().or_fail()?, &cals);
         Ok(events.into_iter().filter(|e| on.contains(&e.calendar.as_str())).collect())
     }
 
@@ -86,58 +298,31 @@ impl Ctx {
     }
 }
 
-fn flag(args: &[String], name: &str) -> bool {
-    args.iter().any(|a| a == name)
-}
-
-fn opt<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(String::as_str)
-}
-
-/// Words that are not options or option values.
-fn words(args: &[String], with_value: &[&str]) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut skip = false;
-    for a in args {
-        if skip {
-            skip = false;
-            continue;
-        }
-        if with_value.contains(&a.as_str()) {
-            skip = true;
-        } else if !a.starts_with("--") {
-            out.push(a.clone());
-        }
-    }
-    out
-}
-
 fn day(ctx: &Ctx, s: &str) -> Result<NaiveDate> {
     quickadd::parse_date(s, ctx.today(), ctx.settings.day_first)
-        .ok_or_else(|| format!("can't read the day “{s}”. Try today, fri, nov 20 or 2026-11-20"))
+        .ok_or_else(|| Fail::usage(format!("can't read the day “{s}”"), "calinator event list --from 2026-11-20 --json"))
 }
 
-/// An occurrence as JSON, times with the user's zone offset.
+/// Times of a timed span: UTC for the record, plus the user's local reading.
+fn times(ctx: &Ctx, m: &mut Value, key: &str, t: DateTime<Utc>) {
+    m[key] = json!(utc(t));
+    m[format!("{key}_local")] = json!(t.with_timezone(&ctx.zone).to_rfc3339());
+}
+
+/// An occurrence as data.
 fn occ_json(ctx: &Ctx, o: &Occurrence, events: &[Event]) -> Value {
     let e = events.iter().find(|e| e.id == o.event_id);
     let cal = ctx.store.calendars().ok().and_then(|cs| cs.into_iter().find(|c| c.id == o.calendar));
     let rule = e.and_then(|e| events.iter().find(|x| x.uid == e.uid && x.is_series())).and_then(|m| m.rrule.clone());
-    let t = |x: DateTime<Utc>| x.with_timezone(&ctx.zone).to_rfc3339();
-    let (start, end) = match o.days {
-        Some((a, b)) => (json!(a.to_string()), json!((b - Duration::days(1)).to_string())),
-        None => (json!(t(o.start)), json!(t(o.end))),
-    };
-    json!({
+    let mut v = json!({
         "id": o.event_id,
         "uid": o.uid,
         "calendar": cal.as_ref().map(|c| c.name.clone()),
         "calendar_id": o.calendar,
         "title": e.map(|e| e.title.clone()),
-        "start": start,
-        "end": end,
         "all_day": o.all_day,
         "timezone": e.filter(|_| !o.all_day).map(|e| recur::event_zone(e, ctx.zone).name().to_string()),
-        "instance_start": o.original.map(|_| t(o.start)),
+        "instance_start": o.original.map(|_| utc(o.start)),
         "recurring": o.recurring,
         "repeat": rule.as_deref().map(recur::describe),
         "rrule": rule,
@@ -147,14 +332,18 @@ fn occ_json(ctx: &Ctx, o: &Occurrence, events: &[Event]) -> Value {
         "attendees": e.map(|e| e.attendees.iter().map(|a| json!({"email": a.email, "name": a.name, "status": a.status.label(), "me": a.me})).collect::<Vec<_>>()),
         "my_status": e.and_then(|e| e.my_status()).map(|s| s.label()),
         "reminders_minutes": e.map(|e| e.reminders.clone()),
-    })
-}
-
-/// Text from invites and servers, made safe to print to a terminal: control
-/// characters (escape sequences, carriage returns) become spaces. JSON output
-/// needs nothing, because serde_json escapes them.
-pub fn plain(s: &str) -> String {
-    s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
+    });
+    match o.days {
+        Some((a, b)) => {
+            v["start"] = json!(a.to_string());
+            v["end"] = json!((b - Duration::days(1)).to_string());
+        }
+        None => {
+            times(ctx, &mut v, "start", o.start);
+            times(ctx, &mut v, "end", o.end);
+        }
+    }
+    v
 }
 
 fn line(ctx: &Ctx, o: &Occurrence, events: &[Event]) -> String {
@@ -171,29 +360,25 @@ fn line(ctx: &Ctx, o: &Occurrence, events: &[Event]) -> String {
     format!("  {when:<18} {title}  [{}]", o.event_id)
 }
 
-fn print_list(ctx: &Ctx, occs: &[Occurrence], events: &[Event], json_out: bool) {
+fn listed(ctx: &Ctx, occs: &[Occurrence], events: &[Event]) -> Done {
     // By day, all-day first within a day (expand sorts all-day first overall).
     let day = |o: &Occurrence| o.days.map(|(a, _)| a).unwrap_or_else(|| tz::local(o.start, ctx.zone).date());
     let mut sorted: Vec<Occurrence> = occs.to_vec();
     sorted.sort_by_key(|o| (day(o), !o.all_day, o.start));
-    let occs = &sorted[..];
-    if json_out {
-        let v: Vec<Value> = occs.iter().map(|o| occ_json(ctx, o, events)).collect();
-        println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
-        return;
-    }
-    if occs.is_empty() {
-        println!("No events.");
-    }
+    let mut text = Vec::new();
     let mut last = None;
-    for o in occs {
-        let d = o.days.map(|(a, _)| a).unwrap_or_else(|| tz::local(o.start, ctx.zone).date());
+    for o in &sorted {
+        let d = day(o);
         if last != Some(d) {
-            println!("{}", d.format(if ctx.settings.day_first { "%A, %-d %B" } else { "%A, %B %-d" }));
+            text.push(d.format(if ctx.settings.day_first { "%A, %-d %B" } else { "%A, %B %-d" }).to_string());
             last = Some(d);
         }
-        println!("{}", line(ctx, o, events));
+        text.push(line(ctx, o, events));
     }
+    if text.is_empty() {
+        text.push("No events.".into());
+    }
+    Done::new(Value::Array(sorted.iter().map(|o| occ_json(ctx, o, events)).collect()), text.join("\n"))
 }
 
 fn range(ctx: &Ctx, from: NaiveDate, to_excl: NaiveDate) -> Result<(Vec<Occurrence>, Vec<Event>)> {
@@ -203,49 +388,52 @@ fn range(ctx: &Ctx, from: NaiveDate, to_excl: NaiveDate) -> Result<(Vec<Occurren
     Ok((recur::expand(&events, a, b, ctx.zone), events))
 }
 
-fn agenda(ctx: &Ctx, args: &[String]) -> Result<()> {
-    let days: i64 = opt(args, "--days").map(|d| d.parse().map_err(|_| "--days needs a number")).transpose()?.unwrap_or(7);
+fn agenda(ctx: &Ctx, days: i64) -> Result {
     let today = ctx.today();
-    let (mut occs, events) = range(ctx, today, today + Duration::days(days.max(1)))?;
+    let (mut occs, events) = range(ctx, today, today + Duration::days(days.clamp(1, 3660)))?;
     // Today: leave out what already ended.
     let now = Utc::now();
     occs.retain(|o| o.all_day || o.end > now);
-    print_list(ctx, &occs, &events, flag(args, "--json"));
-    Ok(())
+    Ok(listed(ctx, &occs, &events))
 }
 
-fn events_list(ctx: &Ctx, args: &[String]) -> Result<()> {
-    let from = opt(args, "--from").map(|s| day(ctx, s)).transpose()?.unwrap_or(ctx.today());
-    let to = opt(args, "--to").map(|s| day(ctx, s)).transpose()?.unwrap_or(from + Duration::days(6));
+fn event_list(ctx: &Ctx, from: Option<&str>, to: Option<&str>) -> Result {
+    let from = from.map(|s| day(ctx, s)).transpose()?.unwrap_or(ctx.today());
+    let to = to.map(|s| day(ctx, s)).transpose()?.unwrap_or(from + Duration::days(6));
     if to < from {
-        return Err("--to is before --from".into());
+        return Err(Fail::usage("--to is before --from", "calinator event list --from today --to fri --json"));
     }
     let (occs, events) = range(ctx, from, to + Duration::days(1))?;
-    print_list(ctx, &occs, &events, flag(args, "--json"));
-    Ok(())
+    Ok(listed(ctx, &occs, &events))
 }
 
-fn events_create(ctx: &mut Ctx, args: &[String]) -> Result<()> {
-    let text = words(args, &["--calendar"]).join(" ");
-    if text.trim().is_empty() {
-        return Err("say what to add, e.g. calinator events create \"lunch tomorrow 1pm\"".into());
-    }
-    let cals = ctx.store.calendars().map_err(|e| e.to_string())?;
-    let cal = match opt(args, "--calendar") {
-        Some(name) => {
-            cals.iter().find(|c| c.name.eq_ignore_ascii_case(name) || c.id == name).ok_or_else(|| format!("no calendar “{name}”"))?
-        }
-        None => {
-            cals.iter().find(|c| c.default && !c.read_only).or_else(|| cals.iter().find(|c| !c.read_only)).ok_or("no calendar to add to")?
-        }
+/// A writable calendar by name or id, or the default one.
+fn writable_calendar(ctx: &Ctx, name: Option<&str>) -> Result<crate::model::Calendar> {
+    let cals = ctx.store.calendars().or_fail()?;
+    let cal = match name {
+        Some(name) => cals
+            .iter()
+            .find(|c| c.name.eq_ignore_ascii_case(name) || c.id == name)
+            .ok_or_else(|| Fail::new(Code::NotFound, format!("no calendar “{name}”"), "calinator calendar list --json"))?,
+        None => cals
+            .iter()
+            .find(|c| c.default && !c.read_only)
+            .or_else(|| cals.iter().find(|c| !c.read_only))
+            .ok_or_else(|| Fail::new(Code::NotFound, "no calendar to add to", "calinator calendar list --json"))?,
     };
     if cal.read_only {
-        return Err(format!("“{}” is read-only", cal.name));
+        return Err(Fail::new(Code::Denied, format!("“{}” is read-only", cal.name), "calinator calendar list --json"));
     }
+    Ok(cal.clone())
+}
+
+fn event_create(ctx: &mut Ctx, text: &[String], calendar: Option<&str>, dry_run: bool) -> Result {
+    let text = text.join(" ");
+    let cal = writable_calendar(ctx, calendar)?;
     let now = tz::local(Utc::now(), ctx.zone);
     let p = quickadd::parse(&text, now, ctx.settings.day_first);
     if p.title.trim().is_empty() {
-        return Err("the event needs a title".into());
+        return Err(Fail::usage("the event needs a title", "calinator event create lunch tomorrow 1pm"));
     }
     let d = p.date.unwrap_or(now.date());
     let mut e = Event {
@@ -280,65 +468,96 @@ fn events_create(ctx: &mut Ctx, args: &[String]) -> Result<()> {
             e.end = e.start + Duration::days(1);
         }
     }
-    ctx.store.apply(&Changes::new(vec![e.clone()], vec![])).map_err(|x| x.to_string())?;
-    let events = vec![e.clone()];
-    let occ = recur::expand(
-        &events,
-        tz::resolve(e.start, ctx.zone) - Duration::days(2),
-        tz::resolve(e.start, ctx.zone) + Duration::days(2),
-        ctx.zone,
-    );
-    match occ.first() {
-        Some(o) if flag(args, "--json") => println!("{}", serde_json::to_string_pretty(&occ_json(ctx, o, &events)).unwrap_or_default()),
-        Some(o) => println!("Added:\n{}", line(ctx, o, &events)),
-        None => println!("Added “{}” [{}]", e.title, e.id),
+    if !dry_run {
+        ctx.store.apply(&Changes::new(vec![e.clone()], vec![])).or_fail()?;
     }
-    Ok(())
+    let events = vec![e.clone()];
+    let at = tz::resolve(e.start, ctx.zone);
+    let occ = recur::expand(&events, at - Duration::days(2), at + Duration::days(2), ctx.zone);
+    let verb = if dry_run { "Would add" } else { "Added" };
+    let mut done = match occ.first() {
+        Some(o) => Done::new(occ_json(ctx, o, &events), format!("{verb}:\n{}", line(ctx, o, &events))),
+        None => Done::new(json!({"id": e.id, "title": e.title}), format!("{verb} “{}” [{}]", plain(&e.title), e.id)),
+    };
+    if dry_run {
+        done.data["dry_run"] = json!(true);
+    }
+    Ok(done)
 }
 
-/// The event an `events edit|delete` command means: the row, its series, the
-/// instance (`--start`, the `instance_start` from `events list --json`) and the scope.
-fn picked(ctx: &Ctx, args: &[String], with_value: &[&str]) -> Result<(Event, Vec<Event>, Target, Scope)> {
-    let id = words(args, with_value).into_iter().next().ok_or("which event? give its id (see events list)")?;
-    let e = ctx.store.event(&id).map_err(|x| x.to_string())?.ok_or_else(|| format!("no event with id {id}"))?;
-    let group = ctx.store.group(&e.uid).map_err(|x| x.to_string())?;
+/// The event an `event edit|delete` command means: the row, its series, the
+/// instance (`--start`) and the scope. A repeating event has no default scope.
+fn picked(ctx: &Ctx, pick: &Pick) -> Result<(Event, Vec<Event>, Target, Scope)> {
+    let id = &pick.id;
+    let e = ctx
+        .store
+        .event(id)
+        .or_fail()?
+        .ok_or_else(|| Fail::new(Code::NotFound, format!("no event with id {id}"), "calinator event list --json"))?;
+    let group = ctx.store.group(&e.uid).or_fail()?;
     let repeating = group.iter().any(|x| x.is_series());
-    let scope = match opt(args, "--scope") {
-        None | Some("all") => Scope::All,
+    let scope = match pick.scope.as_deref() {
         Some("this") => Scope::This,
         Some("following") => Scope::Following,
-        Some(s) => return Err(format!("--scope is this, following or all (not “{s}”)")),
+        Some(_) => Scope::All,
+        None if repeating => {
+            return Err(Fail::usage(
+                "a repeating event needs --scope this, following or all",
+                format!("calinator event list --json  # then add --scope this --start <instance_start> for {id}"),
+            ));
+        }
+        None => Scope::All,
     };
-    let original = match opt(args, "--start") {
+    let original = match pick.start.as_deref() {
         Some(s) => {
-            let at =
-                DateTime::parse_from_rfc3339(s).map_err(|_| "--start is the instance_start from events list --json")?.with_timezone(&Utc);
+            let at = DateTime::parse_from_rfc3339(s)
+                .map_err(|_| Fail::usage("--start is the instance_start of an instance", "calinator event list --json"))?
+                .with_timezone(&Utc);
             Some(tz::local(at, recur::event_zone(&e, ctx.zone)))
         }
         None if repeating && scope != Scope::All => {
-            return Err("a repeating event needs --start (instance_start from events list --json)".into());
+            return Err(Fail::usage("this scope needs --start (the instance_start)", "calinator event list --json"));
         }
         None => e.recurrence_id.or(repeating.then_some(e.start)),
     };
-    Ok((e, group, Target { event_id: id, original }, scope))
+    Ok((e, group, Target { event_id: id.clone(), original }, scope))
 }
 
-fn events_delete(ctx: &mut Ctx, args: &[String]) -> Result<()> {
-    let (e, group, target, scope) = picked(ctx, args, &["--start", "--scope"])?;
+/// Asks before destroying something. A program must say `--yes`.
+fn confirm(global: &Global, what: &str) -> Result<()> {
+    if global.yes {
+        return Ok(());
+    }
+    let refused = || Fail::usage(format!("{what} needs confirmation"), "run the same command with --yes (preview it with --dry-run)");
+    if protocols::is_agent() || !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
+        return Err(refused());
+    }
+    eprint!("{what}? [y/N] ");
+    let mut answer = String::new();
+    let _ = std::io::stderr().flush();
+    std::io::stdin().read_line(&mut answer).or_fail()?;
+    if matches!(answer.trim(), "y" | "Y" | "yes") { Ok(()) } else { Err(refused()) }
+}
+
+fn event_delete(ctx: &mut Ctx, pick: &Pick, global: &Global) -> Result {
+    let (e, group, target, scope) = picked(ctx, pick)?;
+    let scope_name = scope.label().to_lowercase();
+    let data = json!({"id": e.id, "title": e.title, "scope": scope_name, "dry_run": global.dry_run});
+    if global.dry_run {
+        return Ok(Done::new(data, format!("Would delete “{}” ({scope_name})", plain(&e.title))));
+    }
+    confirm(global, &format!("Delete “{}” ({scope_name})", plain(&e.title)))?;
     let ch = edit::delete(&group, &target, scope, ctx.zone, Utc::now());
-    ctx.store.apply(&ch).map_err(|x| x.to_string())?;
-    println!("Deleted “{}” ({})", plain(&e.title), scope.label().to_lowercase());
-    Ok(())
+    ctx.store.apply(&ch).or_fail()?;
+    Ok(Done::new(data, format!("Deleted “{}” ({scope_name})", plain(&e.title))))
 }
 
-const EDIT_OPTS: [&str; 7] = ["--start", "--scope", "--title", "--description", "--location", "--when", "--calendar"];
-
-/// `events edit`: change fields of an event, one instance or the series.
-fn events_edit(ctx: &mut Ctx, args: &[String]) -> Result<()> {
-    let (e, group, target, scope) = picked(ctx, args, &EDIT_OPTS)?;
-    let cals = ctx.store.calendars().map_err(|x| x.to_string())?;
+/// `event edit`: change fields of an event, one instance or the series.
+fn event_edit(ctx: &mut Ctx, pick: &Pick, change: &Change, dry_run: bool) -> Result {
+    let (e, group, target, scope) = picked(ctx, pick)?;
+    let cals = ctx.store.calendars().or_fail()?;
     if cals.iter().any(|c| c.id == e.calendar && c.read_only) {
-        return Err(format!("“{}” is in a read-only calendar", e.title));
+        return Err(Fail::new(Code::Denied, format!("“{}” is in a read-only calendar", e.title), "calinator calendar list --json"));
     }
     // The picked instance as it is now: its own start and end, in the event's zone.
     let mut edited = e.clone();
@@ -346,44 +565,43 @@ fn events_edit(ctx: &mut Ctx, args: &[String]) -> Result<()> {
         edited.end = original + (e.end - e.start);
         edited.start = original;
     }
-    if !EDIT_OPTS[2..].iter().any(|o| opt(args, o).is_some()) {
-        return Err("nothing to change: give --title, --description, --location, --when or --calendar".into());
+    if [&change.title, &change.description, &change.location, &change.when, &change.calendar].iter().all(|v| v.is_none()) {
+        return Err(Fail::usage(
+            "nothing to change: give --title, --description, --location, --when or --calendar",
+            "calinator event edit --help",
+        ));
     }
-    if let Some(t) = opt(args, "--title") {
-        edited.title = t.to_string();
+    if let Some(t) = &change.title {
+        edited.title = t.clone();
     }
-    if let Some(d) = opt(args, "--description") {
-        edited.description = d.to_string();
+    if let Some(d) = &change.description {
+        edited.description = d.clone();
     }
-    if let Some(l) = opt(args, "--location") {
-        edited.location = l.to_string();
+    if let Some(l) = &change.location {
+        edited.location = l.clone();
     }
-    if let Some(name) = opt(args, "--calendar") {
-        let cal = cals.iter().find(|c| c.name.eq_ignore_ascii_case(name) || c.id == name).ok_or_else(|| format!("no calendar “{name}”"))?;
-        if cal.read_only {
-            return Err(format!("“{}” is read-only", cal.name));
-        }
-        edited.calendar = cal.id.clone();
+    if let Some(name) = &change.calendar {
+        edited.calendar = writable_calendar(ctx, Some(name))?.id;
     }
-    if let Some(when) = opt(args, "--when") {
+    if let Some(when) = &change.when {
         retime(ctx, &mut edited, when)?;
     }
     let mut ch = edit::edit(&group, &target, &edited, scope, ctx.zone, Utc::now());
     edit::move_group(&mut ch, &group, &edited.calendar);
-    // Never email guests by surprise: only with --notify.
-    ch.notify = flag(args, "--notify");
-    ctx.store.apply(&ch).map_err(|x| x.to_string())?;
+    ch.notify = change.notify;
+    if !dry_run {
+        ctx.store.apply(&ch).or_fail()?;
+    }
     let repeating = group.iter().any(|x| x.is_series());
     let what = if repeating { format!(" ({})", scope.label().to_lowercase()) } else { String::new() };
-    if flag(args, "--json") {
-        println!("{}", json!({"id": e.id, "title": edited.title, "scope": scope.label().to_lowercase(), "notify": ch.notify}));
-    } else {
-        println!("Saved “{}”{what}", plain(&edited.title));
-        if group.iter().any(|x| x.has_guests()) && !ch.notify {
-            println!("Guests were not emailed. Add --notify to email them.");
-        }
+    let mut text = format!("{} “{}”{what}", if dry_run { "Would save" } else { "Saved" }, plain(&edited.title));
+    if group.iter().any(|x| x.has_guests()) && !ch.notify {
+        text.push_str("\nGuests were not emailed. Add --notify to email them.");
     }
-    Ok(())
+    Ok(Done::new(
+        json!({"id": e.id, "title": edited.title, "scope": scope.label().to_lowercase(), "notify": ch.notify, "dry_run": dry_run}),
+        text,
+    ))
 }
 
 /// New day and time from words like "fri 3pm", "3pm-4pm", "dec 9 all day",
@@ -392,7 +610,7 @@ fn retime(ctx: &Ctx, e: &mut Event, when: &str) -> Result<()> {
     let now = tz::local(Utc::now(), ctx.zone);
     let p = quickadd::parse(when, now, ctx.settings.day_first);
     if p.date.is_none() && p.start.is_none() && p.minutes.is_none() && !p.all_day {
-        return Err(format!("can't read the time “{when}”. Try fri 3pm, 3pm-4pm, dec 9 all day or for 45m"));
+        return Err(Fail::usage(format!("can't read the time “{when}”"), "calinator event edit ID --when 'fri 3pm-4pm'"));
     }
     let day = p.date.unwrap_or(e.start.date());
     if p.all_day {
@@ -405,7 +623,9 @@ fn retime(ctx: &Ctx, e: &mut Event, when: &str) -> Result<()> {
     let length = if e.all_day { Duration::minutes(ctx.settings.default_duration) } else { e.end - e.start };
     let start = match p.start {
         Some(t) => day.and_time(t),
-        None if e.all_day => return Err("give a time too, e.g. fri 3pm (the event is all-day now)".into()),
+        None if e.all_day => {
+            return Err(Fail::usage("the event is all-day now: give a time too", "calinator event edit ID --when 'fri 3pm'"));
+        }
         None => day.and_time(e.start.time()),
     };
     e.all_day = false;
@@ -424,10 +644,10 @@ fn retime(ctx: &Ctx, e: &mut Event, when: &str) -> Result<()> {
     Ok(())
 }
 
-fn search(ctx: &Ctx, args: &[String]) -> Result<()> {
-    let q = words(args, &[]).join(" ").to_lowercase();
+fn search(ctx: &Ctx, text: &[String]) -> Result {
+    let q = text.join(" ").to_lowercase();
     if q.trim().is_empty() {
-        return Err("search for what?".into());
+        return Err(Fail::usage("search for what?", "calinator search dentist --json"));
     }
     let events = ctx.shown_events()?;
     let now = Utc::now();
@@ -441,39 +661,25 @@ fn search(ctx: &Ctx, args: &[String]) -> Result<()> {
         hits.extend(next.or_else(|| recur::expand(&group, now - Duration::days(3650), now, ctx.zone).pop()));
     }
     hits.sort_by_key(|o| o.start);
-    print_list(ctx, &hits, &events, flag(args, "--json"));
-    Ok(())
+    Ok(listed(ctx, &hits, &events))
 }
 
-fn calendars(ctx: &Ctx, args: &[String]) -> Result<()> {
-    let cals = ctx.store.calendars().map_err(|e| e.to_string())?;
-    if flag(args, "--json") {
-        let v: Vec<Value> = cals
+fn calendar_list(ctx: &Ctx) -> Result {
+    let cals = ctx.store.calendars().or_fail()?;
+    let mut text = Vec::new();
+    for c in &cals {
+        let notes: Vec<&str> = [(c.default, "default"), (!c.enabled, "hidden"), (c.read_only, "read-only")]
             .iter()
-            .map(|c| json!({"id": c.id, "name": c.name, "color": c.color, "shown": c.enabled, "default": c.default, "read_only": c.read_only, "account": c.account}))
+            .filter_map(|&(on, n)| on.then_some(n))
             .collect();
-        println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
-    } else {
-        for c in cals {
-            let mut notes = vec![];
-            if c.default {
-                notes.push("default");
-            }
-            if !c.enabled {
-                notes.push("hidden");
-            }
-            if c.read_only {
-                notes.push("read-only");
-            }
-            println!(
-                "{} {}{}",
-                if c.enabled { "●" } else { "○" },
-                plain(&c.name),
-                if notes.is_empty() { String::new() } else { format!(" ({})", notes.join(", ")) }
-            );
-        }
+        let notes = if notes.is_empty() { String::new() } else { format!(" ({})", notes.join(", ")) };
+        text.push(format!("{} {}{notes}", if c.enabled { "●" } else { "○" }, plain(&c.name)));
     }
-    Ok(())
+    let data = cals
+        .iter()
+        .map(|c| json!({"id": c.id, "name": c.name, "color": c.color, "shown": c.enabled, "default": c.default, "read_only": c.read_only, "account": c.account}))
+        .collect();
+    Ok(Done::new(Value::Array(data), text.join("\n")))
 }
 
 /// Waybar reads the bar's text and tooltip as Pango markup: event titles
@@ -483,11 +689,10 @@ fn markup(s: &str) -> String {
 }
 
 /// Waybar / Omarchy bar JSON: next event with a countdown.
-pub fn bar(db: &Path) -> Result<()> {
+pub fn bar(db: &Path) -> Result {
     let ctx = Ctx::open(db)?;
     if !ctx.settings.show_in_bar {
-        println!("{}", json!({"text": "", "tooltip": "", "class": "off"}));
-        return Ok(());
+        return Ok(Done::new(json!({"text": "", "tooltip": "", "class": "off"}), ""));
     }
     let now = Utc::now();
     let events = ctx.next_events()?;
@@ -517,32 +722,21 @@ pub fn bar(db: &Path) -> Result<()> {
     if tip.is_empty() {
         tip.push("Nothing else today".into());
     }
-    println!("{}", json!({"text": markup(&text), "tooltip": markup(&tip.join("\n")), "class": class, "alt": class}));
-    Ok(())
+    Ok(Done::new(json!({"text": markup(&text), "tooltip": markup(&tip.join("\n")), "class": class, "alt": class}), ""))
 }
 
 /// Imports a `.ics` file (into `--calendar NAME` or the default calendar) or
 /// subscribes to a link. Returns what happened.
-pub fn import(db: &Path, args: &[String]) -> Result<String> {
-    let what = words(args, &["--calendar"]).into_iter().next().ok_or("import what? a .ics file or a webcal:// link")?;
+pub fn import(db: &Path, what: &str, calendar: Option<&str>) -> Result<String> {
     let mut ctx = Ctx::open(db)?;
-    if crate::webcal::is_link(&what) {
-        crate::webcal::subscribe(&mut ctx.store, &what, ctx.zone)
+    if crate::webcal::is_link(what) {
+        crate::webcal::subscribe(&mut ctx.store, what, ctx.zone).or_fail()
     } else {
-        let p = what.strip_prefix("file://").unwrap_or(&what);
-        crate::webcal::import_file(&mut ctx.store, Path::new(p), opt(args, "--calendar"), ctx.zone)
-    }
-}
-
-fn events(db: &Path, args: &[String]) -> Result<()> {
-    let (sub, rest) = args.split_first().ok_or("events list, create, edit or delete")?;
-    let mut ctx = Ctx::open(db)?;
-    match sub.as_str() {
-        "list" => events_list(&ctx, rest),
-        "create" | "add" => events_create(&mut ctx, rest),
-        "edit" => events_edit(&mut ctx, rest),
-        "delete" => events_delete(&mut ctx, rest),
-        s => Err(format!("unknown: events {s}. Try events list, create, edit or delete")),
+        let p = what.strip_prefix("file://").unwrap_or(what);
+        if !Path::new(p).is_file() {
+            return Err(Fail::new(Code::NotFound, format!("no file {p}"), "calinator import /path/to/file.ics --dry-run"));
+        }
+        crate::webcal::import_file(&mut ctx.store, Path::new(p), calendar, ctx.zone).or_fail()
     }
 }
 
@@ -550,73 +744,74 @@ fn events(db: &Path, args: &[String]) -> Result<()> {
 const SYNC_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// `calinator sync`: sync every account now and say what happened.
-fn sync(db: &Path, args: &[String]) -> Result<()> {
+fn sync(db: &Path, dry_run: bool) -> Result {
     use crate::sync::runner::{Outcome, summary, sync_all};
+    if dry_run {
+        let names: Vec<String> = Ctx::open(db)?.store.accounts().or_fail()?.into_iter().map(|a| a.name).collect();
+        return Ok(Done::new(json!({"dry_run": true, "accounts": names}), format!("Would sync {} account(s)", names.len())));
+    }
+    let _spinner = protocols::progress();
     let begun = std::time::Instant::now();
     let outcome = loop {
-        match sync_all(db, None)? {
+        match sync_all(db, None).or_fail()? {
             Outcome::Busy if begun.elapsed() < SYNC_WAIT => std::thread::sleep(std::time::Duration::from_millis(500)),
             o => break o,
         }
     };
     match outcome {
-        Outcome::NoAccounts if flag(args, "--json") => println!("[]"),
-        Outcome::NoAccounts => println!("No online accounts. Add one in the app (@) or with: calinator accounts add"),
-        Outcome::Busy => return Err("another Calinator is still syncing. Try again in a moment".into()),
+        Outcome::NoAccounts => Ok(Done::new(json!([]), "No online accounts. Add one in the app (@) or with: calinator account add")),
+        Outcome::Busy => Err(Fail::new(Code::Conflict, "another Calinator is still syncing", "calinator sync --json")),
         Outcome::Done(results) => {
-            if flag(args, "--json") {
-                let v: Vec<Value> = results
-                    .iter()
-                    .map(|r| json!({"account": r.name, "up": r.report.up, "down": r.report.down, "conflicts": r.report.conflicts, "errors": r.report.errors, "notes": r.report.notes}))
-                    .collect();
-                println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
-            } else {
-                for r in &results {
-                    println!("{}", plain(&summary(r)));
-                    for n in &r.report.notes {
-                        println!("  {}", plain(n));
-                    }
-                }
+            let data = results
+                .iter()
+                .map(|r| json!({"account": r.name, "up": r.report.up, "down": r.report.down, "conflicts": r.report.conflicts, "errors": r.report.errors, "notes": r.report.notes}))
+                .collect();
+            let mut text = Vec::new();
+            for r in &results {
+                text.push(plain(&summary(r)));
+                text.extend(r.report.notes.iter().map(|n| format!("  {}", plain(n))));
             }
-            if results.iter().any(|r| !r.report.errors.is_empty()) {
-                return Err("some accounts did not sync (see above)".into());
-            }
+            let mut done = Done::new(Value::Array(data), text.join("\n"));
+            done.exit = i32::from(results.iter().any(|r| !r.report.errors.is_empty()));
+            Ok(done)
         }
     }
-    Ok(())
 }
 
-/// An event as stored (a series once, with its rule), for `conflicts --json`.
+/// An event as stored (a series once, with its rule), for `conflict list`.
 fn event_json(ctx: &Ctx, e: &Event) -> Value {
     let zone = recur::event_zone(e, ctx.zone);
-    let t = |x: chrono::NaiveDateTime| match e.all_day {
-        true => x.date().to_string(),
-        false => tz::resolve(x, zone).with_timezone(&ctx.zone).to_rfc3339(),
-    };
-    let end = if e.all_day { (e.end - Duration::days(1)).max(e.start) } else { e.end };
-    json!({
+    let mut v = json!({
         "title": e.title,
-        "start": t(e.start),
-        "end": t(end),
         "all_day": e.all_day,
-        "instance_start": e.recurrence_id.map(t),
         "repeat": e.rrule.as_deref().map(recur::describe),
         "rrule": e.rrule,
         "location": Some(&e.location).filter(|s| !s.is_empty()),
         "description": Some(&e.description).filter(|s| !s.is_empty()),
         "attendees": e.attendees.iter().map(|a| json!({"email": a.email, "name": a.name, "status": a.status.label(), "me": a.me})).collect::<Vec<_>>(),
         "reminders_minutes": e.reminders,
-    })
+    });
+    let spans = [("start", Some(e.start)), ("end", Some(e.end)), ("instance_start", e.recurrence_id)];
+    for (key, t) in spans {
+        let Some(t) = t else { continue };
+        if e.all_day {
+            let t = if key == "end" { (t - Duration::days(1)).max(e.start) } else { t };
+            v[key] = json!(t.date().to_string());
+        } else {
+            times(ctx, &mut v, key, tz::resolve(t, zone));
+        }
+    }
+    v
 }
 
 /// Every kept conflict: `yours` was replaced, `current` is in the calendar now.
 fn conflicts_json(ctx: &Ctx) -> Result<Vec<Value>> {
-    let cals = ctx.store.calendars().map_err(|e| e.to_string())?;
+    let cals = ctx.store.calendars().or_fail()?;
     let versions = |events: &[Event]| events.iter().map(|e| event_json(ctx, e)).collect::<Vec<_>>();
-    let list = ctx.store.conflicts().map_err(|e| e.to_string())?;
+    let list = ctx.store.conflicts().or_fail()?;
     list.iter()
         .map(|c| {
-            let current = ctx.store.object(&c.calendar, &c.uid).map_err(|e| e.to_string())?;
+            let current = ctx.store.object(&c.calendar, &c.uid).or_fail()?;
             let cal = cals.iter().find(|x| x.id == c.calendar);
             Ok(json!({
                 "id": c.id,
@@ -625,7 +820,7 @@ fn conflicts_json(ctx: &Ctx) -> Result<Vec<Value>> {
                 "calendar_id": c.calendar,
                 "account_id": cal.map(|x| &x.account),
                 "title": c.title,
-                "at": c.at.with_timezone(&ctx.zone).to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+                "at": utc(c.at),
                 "note": c.note,
                 "yours": versions(&c.mine),
                 "current": versions(&current),
@@ -634,216 +829,273 @@ fn conflicts_json(ctx: &Ctx) -> Result<Vec<Value>> {
         .collect()
 }
 
-fn conflicts(ctx: &Ctx, args: &[String]) -> Result<()> {
+fn conflict_list(ctx: &Ctx) -> Result {
     let list = conflicts_json(ctx)?;
-    if flag(args, "--json") {
-        println!("{}", serde_json::to_string_pretty(&list).unwrap_or_default());
-        return Ok(());
-    }
-    if list.is_empty() {
-        println!("No conflicts.");
-        return Ok(());
-    }
     let text = |v: &Value| plain(v.as_str().unwrap_or_default());
+    let mut out = Vec::new();
     for c in &list {
         let cal = if c["calendar"].is_null() { "calendar removed".into() } else { text(&c["calendar"]) };
-        println!("{}  ({cal}, {})", text(&c["title"]), text(&c["at"]));
-        println!("  {}", text(&c["note"]));
+        out.push(format!("{}  ({cal}, {})", text(&c["title"]), text(&c["at"])));
+        out.push(format!("  {}", text(&c["note"])));
         for (label, none) in [("yours", "deleted"), ("current", "not in the calendar")] {
             let versions = c[label].as_array().map(Vec::as_slice).unwrap_or_default();
             if versions.is_empty() {
-                println!("  {label:<8} {none}");
+                out.push(format!("  {label:<8} {none}"));
             }
             for e in versions {
-                println!("  {label:<8} {} – {}  {}", text(&e["start"]), text(&e["end"]), text(&e["title"]));
+                let at = |k: &str| text(if e[format!("{k}_local")].is_null() { &e[k] } else { &e[format!("{k}_local")] });
+                out.push(format!("  {label:<8} {} – {}  {}", at("start"), at("end"), text(&e["title"])));
             }
         }
     }
-    println!("To keep your version or dismiss one: open calinator and press !");
-    Ok(())
+    out.push(if list.is_empty() {
+        "No conflicts.".into()
+    } else {
+        "To keep your version or dismiss one: open calinator and press !".into()
+    });
+    Ok(Done::new(Value::Array(list), out.join("\n")))
 }
 
-/// `calinator accounts [list|add|remove]`.
-fn accounts(db: &Path, args: &[String]) -> Result<()> {
-    use crate::accounts::{self as acc, Account, ICLOUD_URL, Kind};
-    let ctx = Ctx::open(db)?;
-    match args.first().map(String::as_str) {
-        None | Some("list") | Some("--json") => {
-            let list = ctx.store.accounts().map_err(|e| e.to_string())?;
-            // Changes waiting to go up, and conflicts kept, per account.
-            let cals = ctx.store.calendars().map_err(|e| e.to_string())?;
-            let owner = |cal: &str| cals.iter().find(|c| c.id == cal).map(|c| c.account.clone()).unwrap_or_default();
-            let pending = ctx.store.pending().map_err(|e| e.to_string())?;
-            let conflicts = ctx.store.conflicts().map_err(|e| e.to_string())?;
-            let counts = |id: &str| {
-                let waiting: i64 = pending.iter().filter(|(c, _)| owner(c) == id).map(|(_, n)| n).sum();
-                (waiting, conflicts.iter().filter(|c| owner(&c.calendar) == id).count())
-            };
-            if flag(args, "--json") {
-                let v: Vec<Value> = list
-                    .iter()
-                    .map(|a| {
-                        let (waiting, kept) = counts(&a.id);
-                        json!({"id": a.id, "kind": a.kind.label(), "name": a.name, "url": a.url, "user": a.username, "last_sync": a.last_sync, "error": a.error, "pending": waiting, "conflicts": kept})
-                    })
-                    .collect();
-                println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
-            } else if list.is_empty() {
-                println!("No online accounts.");
-            } else {
-                for a in list {
-                    let state = a.error.clone().map(|e| format!("⚠ {e}")).unwrap_or_else(|| "●".into());
-                    let (waiting, kept) = counts(&a.id);
-                    let mut extra = String::new();
-                    if waiting > 0 {
-                        extra += &format!(" · {waiting} waiting to sync");
-                    }
-                    if kept > 0 {
-                        extra += &format!(" · {kept} conflict{}", if kept == 1 { "" } else { "s" });
-                    }
-                    println!("{} {} ({}) [{}]{extra}", plain(&state), plain(&a.name), a.kind.label(), a.id);
-                }
-            }
-            Ok(())
+fn account_list(ctx: &Ctx) -> Result {
+    let list = ctx.store.accounts().or_fail()?;
+    // Changes waiting to go up, and conflicts kept, per account.
+    let cals = ctx.store.calendars().or_fail()?;
+    let owner = |cal: &str| cals.iter().find(|c| c.id == cal).map(|c| c.account.clone()).unwrap_or_default();
+    let pending = ctx.store.pending().or_fail()?;
+    let conflicts = ctx.store.conflicts().or_fail()?;
+    let mut data = Vec::new();
+    let mut text = Vec::new();
+    for a in &list {
+        let waiting: i64 = pending.iter().filter(|(c, _)| owner(c) == a.id).map(|(_, n)| n).sum();
+        let kept = conflicts.iter().filter(|c| owner(&c.calendar) == a.id).count();
+        data.push(json!({"id": a.id, "kind": a.kind.label(), "name": a.name, "url": a.url, "user": a.username, "last_sync": a.last_sync.map(utc), "error": a.error, "pending": waiting, "conflicts": kept}));
+        let state = a.error.as_ref().map(|e| format!("[WARN] {e}")).unwrap_or_else(|| "[OK]".into());
+        let mut extra = String::new();
+        if waiting > 0 {
+            extra += &format!(" · {waiting} waiting to sync");
         }
-        Some("add") => {
-            // calinator accounts add caldav URL USER | add icloud APPLE_ID | add vdir FOLDER [--email EMAIL]...
-            if args.get(1).map(String::as_str) == Some("vdir") {
-                use crate::sync::Provider;
-                let (folder, addresses) = parse_vdir_add(&args[2..])?;
-                let path = crate::sync::vdir::expand(&folder).to_string_lossy().into_owned();
-                let n = crate::sync::vdir::Vdir::new(&path).calendars().map_err(|e| e.to_string())?.len();
-                if n == 0 {
-                    return Err("no calendar folders there. Use the \"path\" from vdirsyncer's config".into());
-                }
-                let name = format!("Folder {folder}");
-                let a = Account {
-                    id: crate::model::new_id(),
-                    kind: Kind::Vdir,
-                    name: name.clone(),
-                    url: path.clone(),
-                    username: path,
-                    addresses,
-                    ..Default::default()
-                };
-                if let Some(existing) = ctx.store.add_account(&a).map_err(|e| e.to_string())? {
-                    if a.addresses.is_empty() {
-                        return Err(format!("{existing} is already added. To set your email addresses for invites, add --email EMAIL"));
-                    }
-                    let accounts = ctx.store.accounts().map_err(|e| e.to_string())?;
-                    let old = accounts.iter().find(|x| x.kind == Kind::Vdir && x.url == a.url).ok_or("no such account")?;
-                    crate::sync::runner::set_addresses(db, &old.id, &a.addresses)?;
-                    println!("{} was already added. Your addresses there are now: {}", plain(&existing), plain(&a.addresses.join(", ")));
-                    return Ok(());
-                }
-                println!("Added {name}: {n} calendar{}. Run calinator sync (or open the app).", if n == 1 { "" } else { "s" });
-                return Ok(());
-            }
-            let w = words(&args[1..], &[]);
-            let (kind, url, user) = match w.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-                ["caldav", url, user] => (Kind::CalDav, url.to_string(), user.to_string()),
-                ["icloud", user] => (Kind::ICloud, ICLOUD_URL.to_string(), user.to_string()),
-                _ => {
-                    return Err(
-                        "use: accounts add caldav URL USER, accounts add icloud APPLE_ID (the password is read from stdin), or accounts add vdir FOLDER [--email EMAIL]".into()
-                    );
-                }
-            };
-            let mut password = String::new();
-            std::io::stdin().read_line(&mut password).map_err(|e| e.to_string())?;
-            let password = password.trim().replace(if kind == Kind::ICloud { ' ' } else { '\u{0}' }, "");
-            let mut p = crate::sync::caldav::CalDav::new(&url, &user, &password).map_err(|e| e.to_string())?;
-            use crate::sync::Provider;
-            let n = p.calendars().map_err(|e| e.to_string())?.len();
-            let name = if kind == Kind::ICloud {
-                format!("iCloud ({user})")
-            } else {
-                url.split("://").nth(1).unwrap_or(&url).split('/').next().unwrap_or("CalDAV").to_string()
-            };
-            let a = Account {
-                id: crate::model::new_id(),
-                kind,
-                name: name.clone(),
-                url,
-                username: user,
-                addresses: p.my_addresses().unwrap_or_default(),
-                ..Default::default()
-            };
-            acc::set_secret(&a.id, &password)?;
-            if let Some(existing) = ctx.store.add_account(&a).map_err(|e| e.to_string())? {
-                acc::delete_secret(&a.id)?;
-                return Err(format!("{existing} is already added"));
-            }
-            println!("Added {name}: {n} calendar{}. Run calinator sync (or open the app).", if n == 1 { "" } else { "s" });
-            Ok(())
+        if kept > 0 {
+            extra += &format!(" · {kept} conflict{}", if kept == 1 { "" } else { "s" });
         }
-        Some("remove") => {
-            let id = args.get(1).ok_or("which account? give its id (see accounts list)")?;
-            let mut store = ctx.store;
-            let a: Account = store.accounts().map_err(|e| e.to_string())?.into_iter().find(|a| &a.id == id).ok_or("no such account")?;
-            store.delete_account(id).map_err(|e| e.to_string())?;
-            if a.kind != Kind::Vdir {
-                acc::delete_secret(id)?;
-            }
-            let place = if a.kind == Kind::Vdir { "the folder" } else { "the server" };
-            println!("Removed {} from this computer (nothing was deleted in {place}).", a.name);
-            Ok(())
-        }
-        Some(s) => Err(format!("unknown: accounts {s}. Try list, add or remove")),
+        text.push(format!("{} {} ({}) [{}]{extra}", plain(&state), plain(&a.name), a.kind.label(), a.id));
     }
+    if text.is_empty() {
+        text.push("No online accounts.".into());
+    }
+    Ok(Done::new(Value::Array(data), text.join("\n")))
 }
 
-/// Parses `FOLDER [--email EMAIL]...` after `accounts add vdir`.
-fn parse_vdir_add(args: &[String]) -> Result<(String, Vec<String>)> {
-    let mut folder: Option<String> = None;
-    let mut addresses: Vec<String> = Vec::new();
-    let mut i = 0;
-    let push_email = |raw: &str, out: &mut Vec<String>| -> Result<()> {
-        let s = raw.trim();
+/// `mailto:` stripped, checked and without repeats.
+fn addresses(raw: &[String]) -> Result<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for r in raw {
+        let s = r.trim();
         let mail = if s.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("mailto:")) { &s[7..] } else { s }.trim();
         if !mail.contains('@') || mail.starts_with('@') || mail.ends_with('@') {
-            return Err(format!("--email needs an email address, got “{raw}”"));
+            return Err(Fail::usage(
+                format!("--email needs an email address, got “{r}”"),
+                "calinator account add vdir FOLDER --email you@example.org",
+            ));
         }
         if !out.iter().any(|m| m.eq_ignore_ascii_case(mail)) {
             out.push(mail.to_string());
         }
-        Ok(())
-    };
-    while i < args.len() {
-        let a = &args[i];
-        if a == "--email" {
-            let val = args.get(i + 1).ok_or("--email needs an email address")?;
-            push_email(val, &mut addresses)?;
-            i += 2;
-        } else if let Some(val) = a.strip_prefix("--email=") {
-            push_email(val, &mut addresses)?;
-            i += 1;
-        } else if a.starts_with("--") {
-            return Err(format!("unknown option: {a}"));
-        } else if folder.is_none() {
-            folder = Some(a.clone());
-            i += 1;
-        } else {
-            return Err("use: accounts add vdir FOLDER [--email EMAIL]".into());
-        }
     }
-    let folder = folder.ok_or("use: accounts add vdir FOLDER [--email EMAIL]")?;
-    Ok((folder, addresses))
+    Ok(out)
 }
 
-/// Runs a headless command. `None` when `cmd` is not one.
-pub fn run(db: &Path, cmd: &str, args: &[String]) -> Option<Result<()>> {
-    Some(match cmd {
-        "agenda" => Ctx::open(db).and_then(|c| agenda(&c, args)),
-        "events" => events(db, args),
-        "search" => Ctx::open(db).and_then(|c| search(&c, args)),
-        "calendars" => Ctx::open(db).and_then(|c| calendars(&c, args)),
-        "import" => import(db, args).map(|m| println!("{}", plain(&m))),
-        "sync" => sync(db, args),
-        "conflicts" => Ctx::open(db).and_then(|c| conflicts(&c, args)),
-        "accounts" => accounts(db, args),
-        _ => return None,
-    })
+fn calendars_word(n: usize) -> &'static str {
+    if n == 1 { "calendar" } else { "calendars" }
+}
+
+fn account_add(db: &Path, ctx: &Ctx, add: &AddCommand, dry_run: bool) -> Result {
+    use crate::accounts::{self as acc, Account, ICLOUD_URL, Kind};
+    use crate::sync::Provider;
+    let taken = |existing: &str| Fail::new(Code::Conflict, format!("{existing} is already added"), "calinator account list --json");
+    let (kind, url, user) = match add {
+        AddCommand::Vdir { folder, email } => {
+            let mail = addresses(email)?;
+            let path = crate::sync::vdir::expand(folder).to_string_lossy().into_owned();
+            let n = crate::sync::vdir::Vdir::new(&path).calendars().or_fail()?.len();
+            if n == 0 {
+                return Err(Fail::new(Code::NotFound, "no calendar folders there", "use the \"path\" from vdirsyncer's config"));
+            }
+            let name = format!("Folder {folder}");
+            if dry_run {
+                return Ok(Done::new(
+                    json!({"dry_run": true, "name": name, "calendars": n}),
+                    format!("Would add {name}: {n} {}", calendars_word(n)),
+                ));
+            }
+            let a = Account {
+                id: new_id(),
+                kind: Kind::Vdir,
+                name: name.clone(),
+                url: path.clone(),
+                username: path,
+                addresses: mail,
+                ..Default::default()
+            };
+            if let Some(existing) = ctx.store.add_account(&a).or_fail()? {
+                if a.addresses.is_empty() {
+                    let mut f = taken(&existing);
+                    f.message.push_str(". To set your email addresses for invites, add --email EMAIL");
+                    return Err(f);
+                }
+                let accounts = ctx.store.accounts().or_fail()?;
+                let old = accounts.iter().find(|x| x.kind == Kind::Vdir && x.url == a.url).ok_or_else(|| taken(&existing))?;
+                crate::sync::runner::set_addresses(db, &old.id, &a.addresses).or_fail()?;
+                return Ok(Done::new(
+                    json!({"id": old.id, "name": existing, "addresses": a.addresses}),
+                    format!("{} was already added. Your addresses there are now: {}", plain(&existing), plain(&a.addresses.join(", "))),
+                ));
+            }
+            return Ok(Done::new(
+                json!({"id": a.id, "name": name, "calendars": n}),
+                format!("Added {name}: {n} {}. Run calinator sync (or open the app).", calendars_word(n)),
+            ));
+        }
+        AddCommand::Caldav { url, user } => (Kind::CalDav, url.clone(), user.clone()),
+        AddCommand::Icloud { apple_id } => (Kind::ICloud, ICLOUD_URL.to_string(), apple_id.clone()),
+    };
+    let name = if kind == Kind::ICloud {
+        format!("iCloud ({user})")
+    } else {
+        url.split("://").nth(1).unwrap_or(&url).split('/').next().unwrap_or("CalDAV").to_string()
+    };
+    if dry_run {
+        return Ok(Done::new(json!({"dry_run": true, "name": name, "url": url, "user": user}), format!("Would add {name}")));
+    }
+    let mut password = String::new();
+    std::io::stdin().read_line(&mut password).or_fail()?;
+    let password = password.trim().replace(if kind == Kind::ICloud { ' ' } else { '\u{0}' }, "");
+    let mut p = crate::sync::caldav::CalDav::new(&url, &user, &password).or_fail()?;
+    let n = p.calendars().or_fail()?.len();
+    let a = Account {
+        id: new_id(),
+        kind,
+        name: name.clone(),
+        url,
+        username: user,
+        addresses: p.my_addresses().unwrap_or_default(),
+        ..Default::default()
+    };
+    acc::set_secret(&a.id, &password).or_fail()?;
+    if let Some(existing) = ctx.store.add_account(&a).or_fail()? {
+        acc::delete_secret(&a.id).or_fail()?;
+        return Err(taken(&existing));
+    }
+    Ok(Done::new(
+        json!({"id": a.id, "name": name, "calendars": n}),
+        format!("Added {name}: {n} {}. Run calinator sync (or open the app).", calendars_word(n)),
+    ))
+}
+
+fn account_remove(ctx: Ctx, id: &str, global: &Global) -> Result {
+    use crate::accounts::{self as acc, Kind};
+    let mut store = ctx.store;
+    let a = store
+        .accounts()
+        .or_fail()?
+        .into_iter()
+        .find(|a| a.id == id)
+        .ok_or_else(|| Fail::new(Code::NotFound, "no such account", "calinator account list --json"))?;
+    let data = json!({"id": a.id, "name": a.name, "dry_run": global.dry_run});
+    if global.dry_run {
+        return Ok(Done::new(data, format!("Would remove {}", plain(&a.name))));
+    }
+    confirm(global, &format!("Remove {} from this computer", plain(&a.name)))?;
+    store.delete_account(id).or_fail()?;
+    if a.kind != Kind::Vdir {
+        acc::delete_secret(id).or_fail()?;
+    }
+    let place = if a.kind == Kind::Vdir { "the folder" } else { "the server" };
+    Ok(Done::new(data, format!("Removed {} from this computer (nothing was deleted in {place}).", plain(&a.name))))
+}
+
+fn doctor(db: &Path) -> Done {
+    let checks = crate::doctor::run(db);
+    let text: Vec<String> =
+        checks.iter().map(|c| format!("{:<7}{:<17} {}", if c.ok { "[OK]" } else { "[WARN]" }, c.name, plain(&c.detail))).collect();
+    let data = checks.iter().map(|c| json!({"ok": c.ok, "name": c.name, "detail": c.detail})).collect();
+    let mut done = Done::new(Value::Array(data), text.join("\n"));
+    done.exit = i32::from(checks.iter().any(|c| !c.ok));
+    done
+}
+
+fn daemon(db: &Path, custom_db: bool, install: bool, uninstall: bool, dry_run: bool) -> Result {
+    use crate::daemon as d;
+    let action = if install {
+        "install"
+    } else if uninstall {
+        "uninstall"
+    } else {
+        "run"
+    };
+    if dry_run {
+        return Ok(Done::new(json!({"dry_run": true, "action": action}), format!("Would {action} the reminder service")));
+    }
+    let message = if install {
+        d::install(custom_db.then_some(db))
+    } else if uninstall {
+        d::uninstall()
+    } else {
+        d::run(db)
+    }
+    .or_fail()?;
+    Ok(Done::new(json!({"action": action, "message": message}), message))
+}
+
+/// The database a command works on.
+pub fn db_path(global: &Global) -> PathBuf {
+    global.db.clone().unwrap_or_else(|| crate::store::data_dir().join("calinator.db"))
+}
+
+/// Runs one headless command. The app, `update`, `schema`, `describe` and
+/// `mcp` are started by the program itself.
+pub fn execute(global: &Global, command: &Command) -> Result {
+    let db = db_path(global);
+    let dry = global.dry_run;
+    match command {
+        Command::Agenda { days } => agenda(&Ctx::open(&db)?, *days),
+        Command::Event(EventCommand::List { from, to }) => event_list(&Ctx::open(&db)?, from.as_deref(), to.as_deref()),
+        Command::Event(EventCommand::Create { text, calendar }) => event_create(&mut Ctx::open(&db)?, text, calendar.as_deref(), dry),
+        Command::Event(EventCommand::Edit { pick, change }) => event_edit(&mut Ctx::open(&db)?, pick, change, dry),
+        Command::Event(EventCommand::Delete { pick }) => event_delete(&mut Ctx::open(&db)?, pick, global),
+        Command::Search { text } => search(&Ctx::open(&db)?, text),
+        Command::Calendar { .. } => calendar_list(&Ctx::open(&db)?),
+        Command::Import { what, calendar } => {
+            if dry {
+                return Ok(Done::new(
+                    json!({"dry_run": true, "what": what, "calendar": calendar}),
+                    format!("Would import {}", plain(what)),
+                ));
+            }
+            let m = import(&db, what, calendar.as_deref())?;
+            Ok(Done::new(json!({"message": m}), plain(&m)))
+        }
+        Command::Sync => sync(&db, dry),
+        Command::Conflict { .. } => conflict_list(&Ctx::open(&db)?),
+        Command::Account { verb } => {
+            let ctx = Ctx::open(&db)?;
+            match verb {
+                None | Some(AccountCommand::List) => account_list(&ctx),
+                Some(AccountCommand::Add(add)) => account_add(&db, &ctx, add, dry),
+                Some(AccountCommand::Remove { id }) => account_remove(ctx, id, global),
+            }
+        }
+        Command::Bar => bar(&db),
+        Command::Doctor => Ok(doctor(&db)),
+        Command::Daemon { install, uninstall } => daemon(&db, global.db.is_some(), *install, *uninstall, dry),
+        Command::Update | Command::Schema | Command::Describe | Command::Mcp => {
+            Err(Fail::usage("that command is not headless", "calinator --help"))
+        }
+    }
+}
+
+/// The clap command tree, for `schema`, `describe` and `mcp`.
+pub fn tree() -> clap::Command {
+    Cli::command()
 }
 
 #[cfg(test)]
@@ -907,9 +1159,10 @@ mod tests {
         let k1 = by("k1");
         assert_eq!((k1["calendar"].as_str(), k1["account_id"].as_str()), (Some("Work"), Some("acc")));
         assert_eq!(k1["yours"][0]["title"], "Standup, my room");
-        assert_eq!(k1["yours"][0]["start"], "2026-12-07T09:00:00+01:00");
+        assert_eq!(k1["yours"][0]["start"], "2026-12-07T08:00:00Z");
+        assert_eq!(k1["yours"][0]["start_local"], "2026-12-07T09:00:00+01:00");
         assert_eq!(k1["current"][0]["title"], "Standup");
-        assert_eq!(k1["current"][0]["start"], "2026-12-07T10:00:00+01:00");
+        assert_eq!(k1["current"][0]["start"], "2026-12-07T09:00:00Z");
         // All-day: plain dates, last day included. Not in the calendar any more.
         let k2 = by("k2");
         assert_eq!((&k2["yours"][0]["start"], &k2["yours"][0]["end"]), (&json!("2026-12-07"), &json!("2026-12-08")));

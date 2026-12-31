@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Online accounts and their secrets. Passwords and sign-in tokens live in
 //! the system keyring (Secret Service on Linux, the Keychain on macOS), never
 //! in the calendar file.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Desktop notifications. Linux: freedesktop D-Bus (mako, dunst, GNOME, KDE)
 //! with Join / Snooze buttons. macOS: Notification Center through
 //! `osascript`, which has no buttons, so the call link goes in the text.

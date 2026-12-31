@@ -2,6 +2,8 @@
 
 A modern calendar for the terminal, for Linux and macOS.
 
+This is the Spacecraft Software edition, a hard fork of [Stepan Manookian's Calinator](https://github.com/smanookian/calinator) at v0.2.12. It is developed independently and does not merge from upstream. See [CREDITS.md](CREDITS.md).
+
 ![Calinator: quick add, views and live themes](docs/demo/calinator-demo.gif)
 ![Week view, Catppuccin Mocha](docs/screenshots/week-catppuccin.png)
 ![Month view, Match Omarchy](docs/screenshots/month-omarchy.png)
@@ -12,7 +14,8 @@ A modern calendar for the terminal, for Linux and macOS.
 - **Time zones:** events keep their own zone and show in yours. A second zone column if you want one. Correct across DST.
 - **Reminders** as desktop notifications, on Linux also when the app is closed.
 - **Invites:** answer yes / maybe / no. Before guests get an email, Calinator asks you.
-- **Good-looking themes:** many built in, and one that follows your Omarchy theme live if you use Omarchy. Every theme passes a contrast test.
+- **Themes:** the Steelbore palettes and many others. By default Calinator follows the system theme, or your Omarchy theme live. Every theme passes a contrast test.
+- **Accessible mode:** `calinator --accessible` works line by line, for screen readers.
 - **Keyboard first,** mouse works too. Move an event with `shift+arrows` and change its length with `+` / `_`. Every key can be changed. Every setting is in the app.
 - **Your date order:** "Dec 8" or "8 Dec", and `6/7` read as June 7 or July 6 (Settings → Dates).
 - **For scripts and status bars:** a CLI with JSON output and `calinator --bar` for Waybar.
@@ -23,36 +26,30 @@ A modern calendar for the terminal, for Linux and macOS.
 
 ## Install
 
+No release is published yet, so build from source or use Nix for now.
+
 **Install script** for Linux (x86_64) and macOS (Apple silicon and Intel). No sudo; puts `calinator` in `~/.local/bin`, and on Linux adds a desktop entry:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/smanookian/calinator/main/install.sh | sh
-```
-
-**Arch Linux (AUR):** [`calinator-bin`](https://aur.archlinux.org/packages/calinator-bin), maintained by Rafael Dominiquini. Updates come through your AUR helper:
-
-```bash
-yay -S calinator-bin
+curl -fsSL https://raw.githubusercontent.com/Spacecraft-Software/calinator/main/install.sh | sh
 ```
 
 **From source:**
 
 ```bash
-git clone https://github.com/smanookian/calinator && cd calinator && ./install.sh
+git clone https://github.com/Spacecraft-Software/calinator && cd calinator && ./install.sh
 ```
-
-**Arch (AUR):** planned.
 
 **Nix with flakes** on x86_64 or aarch64 Linux. Run directly from GitHub:
 
 ```bash
-nix run github:smanookian/calinator
+nix run github:Spacecraft-Software/calinator
 ```
 
 To install Calinator into your Nix profile:
 
 ```bash
-nix profile install github:smanookian/calinator
+nix profile install github:Spacecraft-Software/calinator
 ```
 
 Then run `calinator`. Check your setup with `calinator doctor`.
@@ -119,28 +116,30 @@ If the file has a mistake, Calinator keeps using the last good settings and tell
 
 ## Command line
 
-Every command takes `--json` for scripts.
+Commands write text for people. In a pipe, or when `AI_AGENT`, `AGENT` or `CI` is set, they write JSON in a `{"metadata": …, "data": …}` envelope, and errors are JSON with a `hint` to run.
 
 ```bash
 calinator agenda --days 3
-calinator events list --from today --to fri --json
-calinator events create "dentist fri 3pm-4pm"
-calinator events delete ID --start 2026-11-02T09:30:00+04:00 --scope following
-calinator events edit ID --title "Dentist" --location "Main St 4" --when "fri 3pm-4pm"
-calinator events edit ID --start 2026-11-02T09:30:00+04:00 --scope this --when "10am"   # one instance of a series
-calinator events edit ID --calendar Work                                               # move (with its series)
+calinator event list --from today --to fri --json
+calinator event create "dentist fri 3pm-4pm"
+calinator event edit ID --title "Dentist" --location "Main St 4" --when "fri 3pm-4pm"
+calinator event edit ID --start 2026-11-02T05:30:00Z --scope this --when "10am"      # one instance of a series
+calinator event edit ID --calendar Work                                             # move (with its series)
+calinator event delete ID --start 2026-11-02T05:30:00Z --scope following --yes
 calinator search dentist
-calinator calendars
-calinator import invite.ics                    # add events to your default calendar
-calinator import invite.ics --calendar Work    # or to another one
-calinator import webcal://example.com/team.ics # subscribe (read-only)
-calinator accounts --json                      # last sync, changes waiting to sync, conflicts
+calinator calendar list
+calinator import invite.ics --calendar Work
+calinator import webcal://example.com/team.ics   # subscribe (read-only)
+calinator account list                           # last sync, changes waiting to sync, conflicts
 calinator doctor
+calinator describe                               # every command; also: schema, mcp
 ```
+
+A change to a repeating event needs `--scope this|following|all`. `--dry-run` shows what would happen. The older plural forms (`events list`, `accounts`) still work. The full reference is the manual, [doc/calinator.texi](doc/calinator.texi).
 
 ### Sync status for scripts and bars
 
-`calinator accounts --json` reads the calendar file only, so it is cheap to call from a status bar: no sync, no network. Per account: `last_sync` (last successful sync), `error`, `pending` (changes made here that have not reached the server yet) and `conflicts` (versions Calinator kept for you to look at; see `!` in the app). The two counts are separate on purpose: pending changes drain to 0 at the next good sync, conflicts stay until you deal with them.
+`calinator account list --json` reads the calendar file only, so it is cheap to call from a status bar: no sync, no network. Per account: `last_sync` (last successful sync), `error`, `pending` (changes made here that have not reached the server yet) and `conflicts` (versions Calinator kept for you to look at; see `!` in the app). The two counts are separate on purpose: pending changes drain to 0 at the next good sync, conflicts stay until you deal with them.
 
 An offline laptop after two edits, with one older conflict (`error` starts with `offline:` and says what failed; it is `null` after a good sync):
 
@@ -160,11 +159,11 @@ An offline laptop after two edits, with one older conflict (`error` starts with 
 ]
 ```
 
-For example, a bar module that shows `⟳ 2` while changes wait and `! 1` while a conflict waits:
+This is the `data` part of the answer. For example, a bar module that shows `⟳ 2` while changes wait and `! 1` while a conflict waits:
 
 ```bash
-calinator accounts --json | jq -r 'map(.pending) | add as $p | (if $p > 0 then "⟳ \($p)" else "" end)'
-calinator accounts --json | jq -r 'map(.conflicts) | add as $c | (if $c > 0 then "! \($c)" else "" end)'
+calinator account list --json | jq -r '.data | map(.pending) | add as $p | (if $p > 0 then "⟳ \($p)" else "" end)'
+calinator account list --json | jq -r '.data | map(.conflicts) | add as $c | (if $c > 0 then "! \($c)" else "" end)'
 ```
 
 `calinator conflicts --json` lists the conflicts themselves: the event's `title`, `calendar`, when it happened (`at`) and why (`note`), `yours` (your version, which was replaced; empty if you had deleted the event) and `current` (what is in the calendar now; empty if it is gone).
@@ -173,7 +172,7 @@ calinator accounts --json | jq -r 'map(.conflicts) | add as $c | (if $c > 0 then
 
 ```bash
 calinator sync --json > /tmp/calinator-sync.json || echo "sync failed"
-calinator conflicts --json | jq -r '.[] | "\(.at) \(.title): \(.note)"'
+calinator conflicts --json | jq -r '.data[] | "\(.at) \(.title): \(.note)"'
 ```
 
 ## Accounts and sync
@@ -207,6 +206,10 @@ calinator accounts add vdir ~/.calendars --email you@example.org
 
 Pass `--email` (repeatable) so invites addressed to you are recognized and can be answered with `i` / `y` / `n` / `m`. For a folder you added before, run the same command again with `--email`. Each subfolder with `.ics` files (or vdirsyncer's `displayname` / `color` files) is a calendar; folders holding something else are skipped, and one level deeper is searched too (`~/.calendars/fastmail/work`). Calinator writes changes back as `.ics` files; run `vdirsyncer sync` (or its timer) to send them to the server. A file vdirsyncer changed meanwhile is never overwritten: Calinator keeps your version in the conflicts list (`!`).
 
+## Themes
+
+Press `T` to choose a theme. The default, `system`, takes the theme named by your `steelbore/theme.toml` or `SPACECRAFT_THEME`, and `steelbore` when nothing names one. `NO_COLOR` gives a theme that uses only your terminal's colors. `calinator doctor` says which theme is in use and why. If you already have a settings file, your saved theme stays.
+
 ## Status bar (Waybar)
 
 Add a module to `~/.config/waybar/config.jsonc`:
@@ -235,6 +238,12 @@ XDG_DATA_HOME=/tmp/cal-demo cargo run --example demo   # sample events for tryin
 XDG_DATA_HOME=/tmp/cal-demo cargo run
 ```
 
+## Project Posture
+
+A personal hobby project, with no warranty and no support promise. See [NOTICE.md](NOTICE.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
 ## License
 
-MIT. All libraries are MIT, Apache-2.0 or similar; none are GPL.
+GPL-3.0-or-later for this edition ([LICENSE](LICENSE)). The code from upstream Calinator stays under the MIT license ([LICENSES/MIT.txt](LICENSES/MIT.txt)). See [CREDITS.md](CREDITS.md).
+
+Maintained by Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org> · [SpacecraftSoftware.org](https://SpacecraftSoftware.org/)

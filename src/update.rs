@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! Updates from GitHub releases: find the newest version, download it, check its
 //! SHA-256, and swap the program file. Installs made by a package manager are not
 //! touched; the user gets the command for their package manager instead.
@@ -8,19 +11,21 @@ use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 
+use crate::output::{Code, Done, Fail};
 use crate::store::data_dir;
 
 type Result<T, E = String> = std::result::Result<T, E>;
 
-const API: &str = "https://api.github.com/repos/smanookian/calinator/releases/latest";
+const API: &str = "https://api.github.com/repos/Spacecraft-Software/calinator/releases/latest";
 #[cfg(target_os = "macos")]
 const ASSET: &str = "calinator-universal-macos.tar.gz";
 #[cfg(not(target_os = "macos"))]
 const ASSET: &str = "calinator-x86_64-linux.tar.gz";
 /// The install line from the README: also the way to update when Calinator can't.
-pub const INSTALL_CMD: &str = "curl -fsSL https://raw.githubusercontent.com/smanookian/calinator/main/install.sh | sh";
+pub const INSTALL_CMD: &str = "curl -fsSL https://raw.githubusercontent.com/Spacecraft-Software/calinator/main/install.sh | sh";
 const DAY: u64 = 24 * 60 * 60;
 
 pub fn current() -> &'static str {
@@ -64,6 +69,7 @@ fn get(url: &str, secs: u64, max: u64) -> Result<Vec<u8>> {
         .map_err(|_| "can't reach GitHub: check that you are online".to_string())?;
     match resp.status().as_u16() {
         200 => {}
+        404 => return Err("no release of Calinator has been published yet".into()),
         403 | 429 => return Err("GitHub is busy right now: try again in an hour".into()),
         s => return Err(format!("GitHub answered with an error ({s})")),
     }
@@ -218,7 +224,7 @@ fn unpack_and_swap(tmp: &Path, tar: &[u8], version: &str, exe: &Path) -> Result<
     }
     // The new program must run here and say it is the version we asked for.
     let says = Command::new(&new).arg("--version").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
-    if says.as_deref() != Some(&format!("calinator {version}")) {
+    if says.as_deref().and_then(|s| s.lines().next()) != Some(&format!("calinator {version}")) {
         return Err(format!("the new version does not start on this computer (it says: {})", says.unwrap_or_default()));
     }
     swap(&new, exe)?;
@@ -311,44 +317,41 @@ pub fn skipped(version: &str) -> bool {
 // ---------------- command line ----------------
 
 /// `calinator update`
-pub fn cli() -> i32 {
-    println!("Checking for updates…");
-    let rel = match latest() {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!("calinator: {e}");
-            return 1;
-        }
-    };
-    if !newer(&rel.version, current()) {
-        println!("You have the newest version (v{}).", current());
-        return 0;
+pub fn command(dry_run: bool) -> Result<Done, Fail> {
+    let fail = |e: String| Fail::new(Code::General, e, "calinator update --dry-run --json");
+    let _spinner = crate::protocols::progress();
+    let rel = latest().map_err(fail)?;
+    let available = newer(&rel.version, current());
+    let mut data = json!({"current": current(), "latest": rel.version, "available": available, "dry_run": dry_run});
+    if !available {
+        return Ok(Done::new(data, format!("You have the newest version (v{}).", current())));
     }
-    println!("Calinator v{} is out. You have v{}.\n", rel.version, current());
+    let mut text = format!("Calinator v{} is out. You have v{}.", rel.version, current());
     for l in &rel.notes {
-        println!("  {l}");
+        text.push_str(&format!("\n  {l}"));
     }
-    println!();
+    if dry_run {
+        return Ok(Done::new(data, text));
+    }
     if let Err(m) = target() {
-        println!("{}\nRun: {}", m.why, m.cmd);
-        return 1;
+        return Err(Fail::new(Code::Denied, m.why, m.cmd));
     }
-    println!("Downloading and checking…");
-    match install(&rel) {
-        Ok(p) => {
-            println!("Updated {} to v{}. Restart Calinator to use it.", p.display(), rel.version);
-            0
-        }
-        Err(e) => {
-            eprintln!("calinator: update failed: {e}");
-            1
-        }
-    }
+    let path = install(&rel).map_err(fail)?;
+    data["path"] = json!(path.display().to_string());
+    text.push_str(&format!("\nUpdated {}. Restart Calinator to use it.", path.display()));
+    Ok(Done::new(data, text))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn updates_come_from_this_edition() {
+        for url in [API, INSTALL_CMD] {
+            assert!(url.contains("Spacecraft-Software/calinator"), "{url}");
+        }
+    }
 
     #[test]
     fn versions_compare_as_numbers() {

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Outlook / Microsoft 365 calendars through Microsoft Graph (v1.0), for work,
 //! school and personal Microsoft accounts.
 //!

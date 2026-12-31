@@ -1,24 +1,73 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! Themes from Musinator's theme crate, and live match-omarchy.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime};
 
+use musinator_themes::steelbore::{self, Inputs, Resolved};
 use musinator_themes::{Theme, omarchy};
 
-/// A theme by id. `match-omarchy` reads the desktop's current colors; falls
-/// back to the default theme when Omarchy (or the id) is missing.
+/// What the command line adds to theme resolution.
+#[derive(Debug, Default)]
+struct Overrides {
+    flag: Option<String>,
+    accessible: bool,
+}
+
+static OVERRIDES: OnceLock<Overrides> = OnceLock::new();
+
+/// Records `--theme` and accessible mode. Only the first call counts.
+pub fn set_overrides(flag: Option<String>, accessible: bool) {
+    let _ = OVERRIDES.set(Overrides { flag, accessible });
+}
+
+fn known(id: &str) -> bool {
+    id == omarchy::ID || musinator_themes::by_id(id).is_some()
+}
+
+/// Which theme the setting `id` means on this machine now, and why
+/// (Standard §11.6).
+pub fn resolved(id: &str) -> Resolved {
+    let read = |p: PathBuf| std::fs::read_to_string(p).ok();
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    let config_home = env("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::home_dir().map(|h| h.join(".config")));
+    let over = OVERRIDES.get();
+    let inputs = Inputs {
+        flag: over.and_then(|o| o.flag.clone()),
+        config: Some(id.to_string()),
+        user_file: config_home.and_then(|d| read(d.join("steelbore/theme.toml"))),
+        env: env("SPACECRAFT_THEME"),
+        system_file: read(PathBuf::from("/etc/steelbore/theme.toml")),
+        no_color: env("NO_COLOR").is_some(),
+        accessible: over.is_some_and(|o| o.accessible),
+    };
+    steelbore::resolve(&inputs, known)
+}
+
+/// The theme for the setting `id`. `system` follows the system declaration;
+/// `match-omarchy` reads the desktop's current colors.
 pub fn load(id: &str) -> Theme {
-    if id == omarchy::ID
+    let r = resolved(id);
+    if r.id == omarchy::ID
         && let Some(t) = omarchy::current()
     {
         return t;
     }
-    musinator_themes::by_id(id).or_else(|| musinator_themes::by_id(musinator_themes::DEFAULT_ID)).expect("default theme exists")
+    musinator_themes::by_id(&r.id).or_else(|| musinator_themes::by_id(musinator_themes::DEFAULT_ID)).expect("default theme exists")
 }
 
-/// Every theme for the picker: Match Omarchy first (when installed).
+/// Every theme for the picker: the system's, Match Omarchy (when installed),
+/// mono, then the built-in ones.
 pub fn all() -> Vec<Theme> {
-    let mut v: Vec<Theme> = omarchy::current().into_iter().collect();
+    let mut system = load(steelbore::SYSTEM);
+    system.label = format!("System: {}", system.label);
+    system.id = steelbore::SYSTEM.into();
+    let mut v = vec![system];
+    v.extend(omarchy::current());
+    v.extend(musinator_themes::by_id(steelbore::MONO));
     v.extend(musinator_themes::builtin());
     v
 }
@@ -72,6 +121,10 @@ impl OmarchyWatch {
 /// Fill and text for an event block in a calendar's color. Unselected
 /// blocks are a tint of the color; the text is nudged until it reads well.
 pub fn event_colors(t: &Theme, color: &str, selected: bool) -> (musinator_themes::Rgb, musinator_themes::Rgb) {
+    // Mono has no calendar colors; only the selection stands out.
+    if t.mono {
+        return if selected { (t.selection, t.selection_fg) } else { (t.bg, t.fg) };
+    }
     let cal = musinator_themes::Rgb::hex(color).unwrap_or(t.accent);
     let bg = if selected { cal } else { t.bg.mix(cal, 0.30) };
     let fg = if selected { if bg.luminance() > 0.35 { t.bg } else { t.fg } } else { t.fg };
@@ -80,5 +133,8 @@ pub fn event_colors(t: &Theme, color: &str, selected: bool) -> (musinator_themes
 
 /// Color of a calendar's dot and bar on the plain background.
 pub fn calendar_color(t: &Theme, color: &str) -> musinator_themes::Rgb {
+    if t.mono {
+        return t.fg;
+    }
     musinator_themes::legible(musinator_themes::Rgb::hex(color).unwrap_or(t.accent), t.bg, 3.0)
 }

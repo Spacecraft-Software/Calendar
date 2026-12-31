@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Accounts: list, add (Google, iCloud, CalDAV, a local vdir folder) and
 //! remove; the first-run welcome; the list of sync conflicts. Checking a login
 //! runs on a thread, so the screen never waits for the network.

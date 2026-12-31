@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Contrast test: every color pair Calinator draws is readable, in every
 //! built-in theme and every Omarchy theme installed on this machine,
 //! including event blocks in any calendar color.

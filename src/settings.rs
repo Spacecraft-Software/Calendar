@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! User settings. They live in `~/.config/calinator/config.toml` (so they can
 //! go in a dotfiles repo) and, as a copy, in the store. The app, CLI and
 //! daemon all read them the same way.
@@ -11,7 +14,8 @@ use crate::store::Store;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Theme id (`match-omarchy` follows the desktop live).
+    /// Theme id. `system` follows the system's choice; `match-omarchy` follows
+    /// the desktop live.
     pub theme: String,
     /// Round pane corners (else square).
     pub round_corners: bool,
@@ -66,6 +70,8 @@ pub struct Settings {
     /// Repeating events to hide, by calendar name → exact titles, e.g. chores
     /// on a shared calendar. One-off events with the same title still show.
     pub hide_repeating: std::collections::HashMap<String, Vec<String>>,
+    /// Accessible mode (`[accessibility] enabled = true`).
+    pub accessibility: Accessibility,
     /// Remapped keys: action id → keys. Missing actions use the defaults.
     pub keys: std::collections::HashMap<String, Vec<String>>,
 }
@@ -76,7 +82,7 @@ impl Default for Settings {
             theme: if musinator_themes::omarchy::theme_dir().is_some() {
                 musinator_themes::omarchy::ID.into()
             } else {
-                musinator_themes::DEFAULT_ID.into()
+                musinator_themes::steelbore::SYSTEM.into()
             },
             round_corners: true,
             transparent: false,
@@ -102,9 +108,18 @@ impl Default for Settings {
             update_check: false,
             update_asked: false,
             hide_repeating: Default::default(),
+            accessibility: Default::default(),
             keys: Default::default(),
         }
     }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Accessibility {
+    /// Unset: `TERM=dumb` decides.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
 }
 
 const KEY: &str = "settings";

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! Floating dialogs: quick add, event form, repeat scope, guests, delete,
 //! details, search, go to date, invites, help, quit.
 
@@ -165,7 +168,6 @@ pub enum Copied {
 /// Puts `text` on the clipboard: Wayland, X11 or macOS tools, else the
 /// terminal's own clipboard (OSC 52, which also works over SSH).
 pub(super) fn copy(text: &str) -> Copied {
-    use base64::Engine;
     use std::io::Write;
     use std::process::{Command, Stdio};
     let tools: [(&str, &[&str]); 3] = [("wl-copy", &[]), ("xclip", &["-selection", "clipboard"]), ("pbcopy", &[])];
@@ -178,12 +180,7 @@ pub(super) fn copy(text: &str) -> Copied {
             }
         }
     }
-    let b64 = base64::engine::general_purpose::STANDARD.encode(text);
-    let mut out = std::io::stdout();
-    match write!(out, "\x1b]52;c;{b64}\x07").and_then(|()| out.flush()) {
-        Ok(()) => Copied::Terminal,
-        Err(_) => Copied::Failed,
-    }
+    if crate::protocols::copy(text) { Copied::Terminal } else { Copied::Failed }
 }
 
 // ---------- Event form ----------

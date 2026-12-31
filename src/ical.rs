@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! iCalendar (RFC 5545) reading and writing: VEVENTs with zones, all-day
 //! dates, RRULE / RDATE / EXDATE, overrides (RECURRENCE-ID), guests and alarms.
 

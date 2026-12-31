@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 Stepan Manookian
+# SPDX-License-Identifier: MIT
 # Records the short demo for the website (docs/demo/calinator-demo.gif) with
 # sample events, on an empty workspace. Needs no account and no input.
 # Prepare the sample data first:

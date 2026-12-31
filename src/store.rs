@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Local store: one SQLite file. The app, the CLI and the daemon share it.
 
 use std::collections::{BTreeSet, HashSet};

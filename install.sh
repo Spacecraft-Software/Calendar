@@ -1,13 +1,16 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Stepan Manookian
+# SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+# SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 # Install Calinator for the current user (no sudo).
 #
-#   curl -fsSL https://raw.githubusercontent.com/smanookian/calinator/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Spacecraft-Software/calinator/main/install.sh | sh
 #
 # Run from a source checkout to build and install that instead.
 # INSTALL_DIR changes where the binary goes (default ~/.local/bin).
 set -eu
 
-REPO="smanookian/calinator"
+REPO="Spacecraft-Software/calinator"
 ASSET="calinator-x86_64-linux.tar.gz"
 BIN_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 SHARE="${XDG_DATA_HOME:-$HOME/.local/share}"

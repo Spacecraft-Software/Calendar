@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 //! `calinator doctor`: checks the calendar file, zone, keyring, reminders,
 //! daemon and theme, in plain words.
 
@@ -113,9 +116,14 @@ pub fn run(db: &Path) -> Vec<Check> {
     }
 
     let theme = crate::app::theme::load(&s.theme);
+    let how = crate::app::theme::resolved(&s.theme);
+    let from = match how.overlay {
+        Some(o) => format!("from {}, {o}", how.source),
+        None => format!("from {}", how.source),
+    };
     let weak: Vec<String> = musinator_themes::contrast_report(&theme)
         .into_iter()
-        .filter(|(_, r, m)| r + 1e-9 < *m)
+        .filter(|(_, r, m)| !theme.mono && r + 1e-9 < *m)
         .map(|(p, r, m)| format!("{p} {r:.1} < {m}"))
         .collect();
     let live = if s.theme == musinator_themes::omarchy::ID {
@@ -130,7 +138,11 @@ pub fn run(db: &Path) -> Vec<Check> {
     out.push(check(
         weak.is_empty(),
         "Theme",
-        if weak.is_empty() { format!("{}{live} · contrast OK", theme.label) } else { format!("{}: {}", theme.label, weak.join(", ")) },
+        if weak.is_empty() {
+            format!("{}{live} ({from}) · contrast OK", theme.label)
+        } else {
+            format!("{}: {}", theme.label, weak.join(", "))
+        },
     ));
     out.push(check(true, "Bar", if s.show_in_bar { "on (calinator --bar)" } else { "off in Settings" }));
     out

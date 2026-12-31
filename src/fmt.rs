@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Stepan Manookian
+// SPDX-License-Identifier: MIT
 //! Short text for times and dates, shared by the app, reminders and the CLI.
 
 use chrono::{NaiveDate, NaiveTime, Timelike};
