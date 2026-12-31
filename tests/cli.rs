@@ -187,6 +187,8 @@ fn accessible_mode_keeps_dry_run_and_can_ask() {
     let out = session(&home, &[], "account add caldav http://127.0.0.1:1 me\nsecret\nquit\n");
     // The password went to the command: it was not read as another line.
     assert!(out.contains("[ERROR]") && !out.contains("did not understand"), "{out}");
+    // Lines only: nothing moves the cursor or redraws.
+    assert!(!out.chars().any(|c| c.is_control() && c != '\n'), "{out:?}");
 }
 
 /// Calls one MCP tool and returns its result.

@@ -30,6 +30,8 @@ const WRITES: [&str; 11] = [
 ];
 /// Commands that need `--yes` when no one can be asked.
 const DESTRUCTIVE: [&str; 2] = ["event delete", "account remove"];
+/// Commands that read a password, which no agent handles.
+const READS_PASSWORD: [&str; 2] = ["account add caldav", "account add icloud"];
 /// Not offered over MCP: passwords, the program file, system services, and
 /// commands that are about the program itself.
 const NOT_MCP: [&str; 8] = ["account add caldav", "account add icloud", "update", "daemon", "bar", "schema", "describe", "mcp"];
@@ -106,6 +108,8 @@ fn tools() -> Vec<(String, String, String, Value)> {
 pub fn schema(provider: Option<&str>) -> Done {
     let list: Vec<Value> = tools()
         .into_iter()
+        // A provider schema is a list of tools for a model: no passwords.
+        .filter(|t| provider.is_none() || !READS_PASSWORD.contains(&t.1.as_str()))
         .map(|(id, command, about, schema)| match provider {
             Some("anthropic") => json!({"name": id, "description": about, "input_schema": schema}),
             Some("openai") => json!({"type": "function", "function": {"name": id, "description": about, "parameters": schema}}),
@@ -283,6 +287,10 @@ mod tests {
         let listed = answer(None, false, &json!({"id": 1, "method": "tools/list"})).unwrap();
         let listed = listed["result"]["tools"].to_string();
         assert!(listed.contains("\"event_delete\"") && !listed.contains("caldav"));
+        for provider in ["anthropic", "openai", "gemini", "mcp"] {
+            let offered = schema(Some(provider)).data.to_string();
+            assert!(offered.contains("event_delete") && !offered.contains("caldav") && !offered.contains("icloud"), "{provider}");
+        }
     }
 
     // Verifies: CLD-SRS-026

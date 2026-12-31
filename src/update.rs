@@ -26,6 +26,8 @@ const ASSET: &str = "calendar-universal-macos.tar.gz";
 const ASSET: &str = "calendar-x86_64-linux.tar.gz";
 /// The install line from the README: also the way to update when Calendar can't.
 pub const INSTALL_CMD: &str = "curl -fsSL https://raw.githubusercontent.com/Spacecraft-Software/Calendar/main/install.sh | sh";
+/// Where the files of this project's releases live.
+const DOWNLOADS: &str = "https://github.com/Spacecraft-Software/Calendar/releases/download/";
 const DAY: u64 = 24 * 60 * 60;
 
 pub fn current() -> &'static str {
@@ -94,6 +96,10 @@ fn parse_release(v: &serde_json::Value) -> Result<Release> {
     let (Some(tar_url), Some(sha_url)) = (asset(ASSET), asset(&format!("{ASSET}.sha256"))) else {
         return Err(format!("version {version} has no download for this computer yet"));
     };
+    // The files come from this project's releases, or not at all.
+    if [&tar_url, &sha_url].iter().any(|u| !u.to_ascii_lowercase().starts_with(&DOWNLOADS.to_ascii_lowercase())) {
+        return Err(format!("version {version} points to a download outside this project"));
+    }
     Ok(Release { notes: plain_notes(v["body"].as_str().unwrap_or_default()), version, tar_url, sha_url })
 }
 
@@ -186,16 +192,23 @@ fn writable(dir: &Path) -> bool {
     ok
 }
 
+/// The release's archive, only if it matches its checksum file. `fetch` is
+/// given an address, a time limit in seconds and a size limit.
+fn download(rel: &Release, fetch: impl Fn(&str, u64, u64) -> Result<Vec<u8>>) -> Result<Vec<u8>> {
+    let sums = fetch(&rel.sha_url, 30, 4096).map_err(|e| format!("the checksum file: {e}"))?;
+    let want = String::from_utf8_lossy(&sums).split_whitespace().next().unwrap_or_default().to_ascii_lowercase();
+    let tar = fetch(&rel.tar_url, 120, 200 << 20)?;
+    if !checksum_ok(&tar, &want) {
+        return Err("the download is damaged (its checksum does not match): try again".into());
+    }
+    Ok(tar)
+}
+
 /// Download `rel`, check it, and put it in place of the running program.
 /// The running Calendar keeps working; the new version starts next time.
 pub fn install(rel: &Release) -> Result<PathBuf> {
     let exe = target().map_err(|m| format!("{} Run: {}", m.why, m.cmd))?;
-    let sums = get(&rel.sha_url, 30, 4096).map_err(|e| format!("the checksum file: {e}"))?;
-    let want = String::from_utf8_lossy(&sums).split_whitespace().next().unwrap_or_default().to_ascii_lowercase();
-    let tar = get(&rel.tar_url, 120, 200 << 20)?;
-    if !checksum_ok(&tar, &want) {
-        return Err("the download is damaged (its checksum does not match): try again".into());
-    }
+    let tar = download(rel, get)?;
     let tmp = work_dir(&data_dir())?;
     let res = unpack_and_swap(&tmp, &tar, &rel.version, &exe);
     let _ = std::fs::remove_dir_all(&tmp);
@@ -352,7 +365,6 @@ pub fn command(dry_run: bool) -> Result<Done, Fail> {
 mod tests {
     use super::*;
 
-    // Verifies: CLD-SRS-062
     #[test]
     fn updates_come_from_this_edition() {
         for url in [API, INSTALL_CMD] {
@@ -382,15 +394,14 @@ mod tests {
         assert!(!newer("0.2.0-beta", "0.1.1"));
     }
 
-    // Verifies: CLD-SRS-060
     #[test]
     fn release_needs_both_files() {
         let v = serde_json::json!({
             "tag_name": "v0.1.2",
             "body": "## What's new\n\n- **Updates** with `U`\n\n\n- Faster",
             "assets": [
-                {"name": ASSET, "browser_download_url": "https://x/a.tar.gz"},
-                {"name": format!("{ASSET}.sha256"), "browser_download_url": "https://x/a.sha256"}
+                {"name": ASSET, "browser_download_url": format!("{DOWNLOADS}v0.1.2/a.tar.gz")},
+                {"name": format!("{ASSET}.sha256"), "browser_download_url": format!("{DOWNLOADS}v0.1.2/a.sha256")}
             ]
         });
         let r = parse_release(&v).unwrap();
@@ -400,7 +411,32 @@ mod tests {
         assert!(parse_release(&no_sum).is_err());
     }
 
+    // Verifies: CLD-SRS-062
+    #[test]
+    fn files_from_elsewhere_are_refused() {
+        let asset = |name: String, url: &str| serde_json::json!({"name": name, "browser_download_url": url});
+        let ours = format!("{DOWNLOADS}v9/a");
+        for (tar, sha) in
+            [("https://evil.example/a", ours.as_str()), (ours.as_str(), "https://github.com/other/Calendar/releases/download/v9/a")]
+        {
+            let v = serde_json::json!({"tag_name": "v9", "assets": [asset(ASSET.into(), tar), asset(format!("{ASSET}.sha256"), sha)]});
+            assert!(parse_release(&v).is_err(), "{tar} {sha}");
+        }
+    }
+
     // Verifies: CLD-SRS-060
+    #[test]
+    fn a_download_that_does_not_match_is_not_handed_on() {
+        let rel = Release { version: "9".into(), notes: Vec::new(), tar_url: "tar".into(), sha_url: "sum".into() };
+        let sum: String = Sha256::digest(b"good").iter().map(|b| format!("{b:02x}")).collect();
+        let fetch = |body: &'static [u8]| {
+            let sum = sum.clone();
+            move |url: &str, _: u64, _: u64| Ok(if url == "sum" { sum.clone().into_bytes() } else { body.to_vec() })
+        };
+        assert_eq!(download(&rel, fetch(b"good")).unwrap(), b"good");
+        assert!(download(&rel, fetch(b"evil")).is_err());
+    }
+
     #[test]
     fn damaged_download_is_refused() {
         // The published SHA-256 of "abc" (FIPS 180-2), not one computed here.
