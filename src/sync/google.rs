@@ -32,7 +32,7 @@
 //! changes when any part of the object changes.
 //!
 //! Writes are PATCH requests holding only the fields that differ from `raw`,
-//! so data Calinator does not show is kept, and a guest's answer is an
+//! so data Calendar does not show is kept, and a guest's answer is an
 //! attendees-only patch (allowed for guests). Guests get email only when
 //! `notify` is set (`sendUpdates=all`, else `none`).
 
@@ -852,7 +852,7 @@ fn is_instance(m: &Event, original: NaiveDateTime) -> bool {
     recur::instance_starts(m, Tz::UTC, at + chrono::Duration::seconds(1)).contains(&original)
 }
 
-/// The fields Calinator owns, as Google JSON. `raw`: the server's copy of
+/// The fields Calendar owns, as Google JSON. `raw`: the server's copy of
 /// this event (attendee and reminder details are kept from it). Null values
 /// clear a field.
 fn fields(ev: &Event, raw: &Value, info: &CalInfo, master: bool) -> Map<String, Value> {
@@ -937,7 +937,7 @@ fn reminders(ev: &Event, raw: &Value, info: &CalInfo) -> Value {
 }
 
 /// `raw` with our fields written over it (JSON merge patch): everything
-/// Calinator does not know stays.
+/// Calendar does not know stays.
 fn merged(raw: &Value, ev: &Event, info: &CalInfo, master: bool) -> Value {
     let mut out = raw.clone();
     merge_patch(&mut out, &Value::Object(fields(ev, raw, info, master)));

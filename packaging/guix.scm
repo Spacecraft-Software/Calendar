@@ -17,15 +17,15 @@
 (define %root (dirname (current-source-directory)))
 
 (package
-  (name "calinator")
+  (name "calendar")
   (version "0.2.12+spacecraft.1")
-  (source (local-file %root "calinator-source"
+  (source (local-file %root "calendar-source"
                       #:recursive? #t
                       #:select? (git-predicate %root)))
   (build-system cargo-build-system)
   (arguments
    (list #:install-source? #f
-         #:cargo-build-flags ''("--release" "-p" "calinator")
+         #:cargo-build-flags ''("--release" "-p" "calendar")
          #:phases
          #~(modify-phases %standard-phases
              ;; Tests run in release here; keep overflow checks on (§3.2.2).
@@ -35,21 +35,21 @@
              (add-after 'install 'install-data
                (lambda _
                  (let ((share (string-append #$output "/share")))
-                   (install-file "packaging/calinator.desktop"
+                   (install-file "packaging/calendar.desktop"
                                  (string-append share "/applications"))
-                   (install-file "docs/logo/calinator.svg"
+                   (install-file "docs/logo/calendar.svg"
                                  (string-append share "/icons/hicolor/scalable/apps"))
-                   (install-file "LICENSE" (string-append share "/licenses/calinator"))
+                   (install-file "LICENSE" (string-append share "/licenses/calendar"))
                    (copy-file "LICENSES/MIT.txt"
-                              (string-append share "/licenses/calinator/LICENSE.MIT"))
+                              (string-append share "/licenses/calendar/LICENSE.MIT"))
                    (mkdir-p (string-append share "/info"))
-                   (invoke "makeinfo" "doc/calinator.texi" "-o"
-                           (string-append share "/info/calinator.info"))))))))
+                   (invoke "makeinfo" "doc/calendar.texi" "-o"
+                           (string-append share "/info/calendar.info"))))))))
   (native-inputs (list texinfo))
   (inputs (cargo-inputs-from-lockfile (string-append %root "/Cargo.lock")))
   (synopsis "Terminal calendar with two-way sync")
   (description
-   "Calinator is a calendar for the terminal.  It syncs with Google, Outlook,
+   "Calendar is a calendar for the terminal.  It syncs with Google, Outlook,
 iCloud and CalDAV servers, and has a command line for scripts and agents.")
-  (home-page "https://github.com/Spacecraft-Software/calinator")
+  (home-page "https://github.com/Spacecraft-Software/Calendar")
   (license (list license:gpl3+ license:expat)))

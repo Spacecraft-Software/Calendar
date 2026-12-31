@@ -31,12 +31,12 @@ fn places(tx: &rusqlite::Transaction, uids: &BTreeSet<String>) -> Result<HashSet
     Ok(out)
 }
 
-/// `$XDG_DATA_HOME/calinator`, without creating it.
+/// `$XDG_DATA_HOME/calendar`, without creating it.
 pub fn data_path() -> PathBuf {
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"));
-    base.join("calinator")
+    base.join("calendar")
 }
 
 /// [`data_path`], created on demand, readable only by the user.
@@ -91,7 +91,7 @@ fn bad(e: serde_json::Error) -> rusqlite::Error {
 
 impl Store {
     pub fn open_default() -> Result<Self> {
-        Self::open(&data_dir().join("calinator.db"))
+        Self::open(&crate::legacy::database(data_dir().join("calendar.db"), false))
     }
 
     pub fn open(path: &std::path::Path) -> Result<Self> {
@@ -114,6 +114,24 @@ impl Store {
             Backup::new(&file, &mut copy)?.run_to_completion(i32::MAX, std::time::Duration::from_millis(50), None)?;
         }
         Self::init(copy)
+    }
+
+    /// Copies the calendar file at `from` to a new file at `to`. The copy is
+    /// built beside `to` and moved into place, so a half copy is never used.
+    pub fn copy_to(from: &std::path::Path, to: &std::path::Path) -> std::result::Result<(), String> {
+        let text = |e: &dyn std::fmt::Display| e.to_string();
+        let part = to.with_extension("db-part");
+        let _ = std::fs::remove_file(&part);
+        {
+            let file = Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| text(&e))?;
+            file.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| text(&e))?;
+            let mut copy = Connection::open(&part).map_err(|e| text(&e))?;
+            private(&part);
+            Backup::new(&file, &mut copy)
+                .and_then(|b| b.run_to_completion(i32::MAX, std::time::Duration::from_millis(50), None))
+                .map_err(|e| text(&e))?;
+        }
+        std::fs::rename(&part, to).map_err(|e| text(&e))
     }
 
     pub fn open_in_memory() -> Result<Self> {

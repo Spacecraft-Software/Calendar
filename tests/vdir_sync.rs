@@ -8,14 +8,14 @@
 use std::fs;
 use std::path::PathBuf;
 
-use calinator::accounts::{Account, Kind};
-use calinator::cli;
-use calinator::edit::Changes;
-use calinator::model::{Event, Partstat};
-use calinator::store::Store;
-use calinator::sync::engine::{Report, sync_account};
-use calinator::sync::runner::provider_for;
-use calinator::sync::vdir::Vdir;
+use calendar::accounts::{Account, Kind};
+use calendar::cli;
+use calendar::edit::Changes;
+use calendar::model::{Event, Partstat};
+use calendar::store::Store;
+use calendar::sync::engine::{Report, sync_account};
+use calendar::sync::runner::provider_for;
+use calendar::sync::vdir::Vdir;
 use chrono::{NaiveDateTime, Utc};
 use clap::Parser;
 
@@ -37,7 +37,7 @@ impl Drop for World {
 
 impl World {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("calinator-vdir-sync-{name}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("calendar-vdir-sync-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("work")).unwrap();
         fs::write(root.join("work/displayname"), "Work").unwrap();
@@ -66,9 +66,9 @@ impl World {
     }
 }
 
-/// `calinator --db DB accounts ARGS`.
+/// `calendar --db DB accounts ARGS`.
 fn accounts(db: &std::path::Path, args: &[String]) -> Result<(), String> {
-    let line = ["calinator", "accounts"].iter().map(|s| s.to_string()).chain(args.iter().cloned());
+    let line = ["calendar", "accounts"].iter().map(|s| s.to_string()).chain(args.iter().cloned());
     let parsed = cli::Cli::try_parse_from(line).map_err(|e| e.to_string())?;
     let mut global = parsed.global;
     global.db = Some(db.to_path_buf());
@@ -147,7 +147,7 @@ impl Drop for TempDir {
 }
 
 fn temp_dir(name: &str) -> TempDir {
-    let d = std::env::temp_dir().join(format!("calinator-vdir-cli-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("calendar-vdir-cli-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     TempDir(d)

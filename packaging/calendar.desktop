@@ -3,11 +3,11 @@
 
 [Desktop Entry]
 Type=Application
-Name=Calinator
+Name=Calendar
 GenericName=Calendar
 Comment=A modern terminal calendar with sync
-Exec=calinator %u
-Icon=calinator
+Exec=calendar %u
+Icon=calendar
 Terminal=true
 Categories=Office;Calendar;ConsoleOnly;
 Keywords=calendar;events;caldav;google;icloud;reminders;

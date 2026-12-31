@@ -42,7 +42,7 @@ pub struct RemoteObject {
     /// `calendar` are empty: the engine fills them.
     pub events: Vec<Event>,
     /// The object as the server sent it (iCalendar text, JSON…). Uploads
-    /// start from it, so data Calinator does not show is not lost.
+    /// start from it, so data Calendar does not show is not lost.
     pub raw: String,
 }
 
@@ -114,7 +114,7 @@ pub trait Provider: Send {
     /// fail with `Err(Conflict)` when it is stale. `notify`: the service may
     /// email guests about this change.
     /// `raw`: the object's [`RemoteObject::raw`] from the server, when known;
-    /// properties Calinator does not edit are kept from it.
+    /// properties Calendar does not edit are kept from it.
     #[allow(clippy::too_many_arguments)]
     fn put(
         &mut self,

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
-  <!-- Calinator: a calendar page drawn like a terminal window. -->
+  <!-- Calendar: a calendar page drawn like a terminal window. -->
   <rect x="0" y="0" width="120" height="120" rx="26" fill="#1e1e2e"/>
   <!-- Binder rings -->
   <rect x="34" y="17" width="8" height="18" rx="4" fill="#cdd6f4"/>

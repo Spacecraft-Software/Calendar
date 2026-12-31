@@ -7,10 +7,10 @@
 use std::net::TcpStream;
 use std::time::Duration;
 
-use calinator::model::{Event, Occurrence, new_id};
-use calinator::recur::expand;
-use calinator::sync::caldav::CalDav;
-use calinator::sync::{Change, Error, Provider, RemoteObject};
+use calendar::model::{Event, Occurrence, new_id};
+use calendar::recur::expand;
+use calendar::sync::caldav::CalDav;
+use calendar::sync::{Change, Error, Provider, RemoteObject};
 use chrono::{DateTime, NaiveDateTime, Utc};
 use chrono_tz::Tz;
 use ureq::http;
@@ -85,7 +85,7 @@ fn utc(s: &str) -> DateTime<Utc> {
 
 fn meeting(title: &str) -> Event {
     Event {
-        uid: format!("{}@calinator.test", new_id()),
+        uid: format!("{}@calendar.test", new_id()),
         title: title.into(),
         start: t("2026-11-02 09:00"),
         end: t("2026-11-02 10:00"),
@@ -145,7 +145,7 @@ fn new_event_comes_back_in_a_full_pull() {
     assert!(got[0].raw.contains("SUMMARY:Planning\\, round 2"));
 }
 
-/// An event as a phone would store it, with properties Calinator does not show.
+/// An event as a phone would store it, with properties Calendar does not show.
 const PHONE: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Apple Inc.//iPhone 18.0//EN\r\nX-WR-CALNAME:Phone\r\nBEGIN:VEVENT\r\n\
 UID:UID-HERE\r\nDTSTAMP:20261101T120000Z\r\nDTSTART:20261105T150000Z\r\nDTEND:20261105T160000Z\r\nSUMMARY:Dentist\r\n\
 CATEGORIES:Health,Personal\r\nTRANSP:TRANSPARENT\r\nCLASS:PRIVATE\r\nX-APPLE-TRAVEL-ADVISORY-BEHAVIOR:AUTOMATIC\r\n\
@@ -173,7 +173,7 @@ fn editing_keeps_what_a_phone_stored() {
     // What the server now has, as another client would read it.
     let again = dav.pull(&cal.url, None).unwrap();
     let stored = &upserts(&again.changes)[0].raw;
-    let tops = calinator::ical::parse(stored);
+    let tops = calendar::ical::parse(stored);
     let vcal = &tops[0];
     assert_eq!(vcal.get("X-WR-CALNAME").unwrap().value, "Phone");
     let ev = vcal.children.iter().find(|c| c.name == "VEVENT").unwrap();
@@ -258,7 +258,7 @@ fn instances(events: &[Event]) -> Vec<Instance> {
 fn series_with_override_and_exdate_round_trips() {
     let Some(cal) = Calendar::new("series") else { return };
     let mut dav = dav();
-    let uid = format!("{}@calinator.test", new_id());
+    let uid = format!("{}@calendar.test", new_id());
     let series = Event {
         id: "s".into(),
         uid: uid.clone(),

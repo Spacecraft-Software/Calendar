@@ -8,10 +8,10 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use calinator::model::{Event, Partstat};
-use calinator::oauth::{self, OAuthTokens};
-use calinator::sync::Provider;
-use calinator::sync::outlook::Outlook;
+use calendar::model::{Event, Partstat};
+use calendar::oauth::{self, OAuthTokens};
+use calendar::sync::Provider;
+use calendar::sync::outlook::Outlook;
 use chrono::NaiveDateTime;
 use serde_json::{Value, json};
 
@@ -148,7 +148,7 @@ fn pull_reads_single_events_and_whole_series() {
         .changes
         .into_iter()
         .map(|c| match c {
-            calinator::sync::Change::Upsert(o) => o,
+            calendar::sync::Change::Upsert(o) => o,
             other => panic!("{other:?}"),
         })
         .collect();
@@ -213,7 +213,7 @@ fn a_guest_answers_instead_of_editing_the_guest_list() {
         _ => (404, json!({})),
     }));
     let mut g = outlook(&base);
-    let Some(calinator::sync::Change::Upsert(obj)) = g.pull("CAL1", None).unwrap().changes.pop() else { panic!("no series") };
+    let Some(calendar::sync::Change::Upsert(obj)) = g.pull("CAL1", None).unwrap().changes.pop() else { panic!("no series") };
     let mut mine = obj.events[0].clone();
     assert_eq!(mine.my_status(), Some(Partstat::NeedsAction));
     mine.attendees[0].status = Partstat::Accepted;
@@ -241,7 +241,7 @@ fn answering_again_resends_when_the_organizer_should_hear_it() {
         _ => (404, json!({})),
     }));
     let mut g = outlook(&base);
-    let Some(calinator::sync::Change::Upsert(obj)) = g.pull("CAL1", None).unwrap().changes.pop() else { panic!("no series") };
+    let Some(calendar::sync::Change::Upsert(obj)) = g.pull("CAL1", None).unwrap().changes.pop() else { panic!("no series") };
     let mine = obj.events[0].clone();
     assert_eq!(mine.my_status(), Some(Partstat::Accepted));
     let accepts = |seen: &Arc<Mutex<Vec<Seen>>>| seen.lock().unwrap().iter().filter(|r| r.path.ends_with("/accept")).count();

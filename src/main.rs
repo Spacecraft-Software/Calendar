@@ -3,11 +3,11 @@
 
 use std::io::IsTerminal;
 
-use calinator::cli::{self, Cli, Command, Global};
-use calinator::output::{self, Code, Done, Fail, Format, Text};
-use calinator::settings::Settings;
-use calinator::store::Store;
-use calinator::{introspect, linear, protocols, update};
+use calendar::cli::{self, Cli, Command, Global};
+use calendar::output::{self, Code, Done, Fail, Format, Text};
+use calendar::settings::Settings;
+use calendar::store::Store;
+use calendar::{introspect, linear, protocols, update};
 use clap::Parser;
 use clap::error::ErrorKind;
 use serde_json::json;
@@ -15,9 +15,9 @@ use serde_json::json;
 /// Global options whose value is the next argument.
 const TAKES_VALUE: [&str; 6] = ["--db", "--format", "--fields", "--color", "--theme", "--term-protocols"];
 
-/// The command's full name, e.g. `calinator event create`, however it was typed.
+/// The command's full name, e.g. `calendar event create`, however it was typed.
 fn command_name(args: &[String]) -> String {
-    let mut name = "calinator".to_string();
+    let mut name = "calendar".to_string();
     let Ok(matches) = cli::tree().try_get_matches_from(args) else { return name };
     let mut at = &matches;
     while let Some((sub, next)) = at.subcommand() {
@@ -38,7 +38,7 @@ fn invocation() -> Result<Invocation, Fail> {
     let mut args: Vec<String> = std::env::args().collect();
     // Control characters have no place in an argument; they hide things.
     if args.iter().any(|a| a.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r'))) {
-        return Err(Fail::usage("an argument holds a control character", "calinator --help"));
+        return Err(Fail::usage("an argument holds a control character", "calendar --help"));
     }
     let file = |a: &String| a.ends_with(".ics") || a.starts_with("webcal") || a.starts_with("file://");
     // The first word that is neither an option nor an option's value.
@@ -67,7 +67,7 @@ fn format_of(global: &Global, command: Option<&Command>) -> Result<(Format, Opti
         Some("csv") => Format::Csv,
         Some("explore") => {
             // There is no second browser to open: the app is it.
-            output::warn(global.quiet, "explore is the app itself (run calinator); writing JSON");
+            output::warn(global.quiet, "explore is the app itself (run calendar); writing JSON");
             Format::Json
         }
         Some(p @ ("anthropic" | "openai" | "gemini" | "mcp")) if schema => return Ok((Format::Json, Some(p.to_string()))),
@@ -98,12 +98,12 @@ fn app(global: &Global, open: Option<String>) -> Result<(), Fail> {
     let linear = accessible(global);
     let tty = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
     let mono = global.no_color || global.color.as_deref() == Some("never");
-    calinator::app::theme::set_overrides(global.theme.clone(), linear, mono);
+    calendar::app::theme::set_overrides(global.theme.clone(), linear, mono);
     if protocols::is_agent() || !(tty || linear) {
-        return Err(Fail::usage("the app needs a person at a terminal", "calinator agenda --json"));
+        return Err(Fail::usage("the app needs a person at a terminal", "calendar agenda --json"));
     }
     if global.dry_run && !linear {
-        return Err(Fail::usage("--dry-run is for commands, not the app", "calinator event create lunch tomorrow 1pm --dry-run"));
+        return Err(Fail::usage("--dry-run is for commands, not the app", "calendar event create lunch tomorrow 1pm --dry-run"));
     }
     let message = open.map(|what| cli::import(&db, &what, None, global.dry_run).unwrap_or_else(|e| format!("⚠ {e}")));
     let preview = global.dry_run;
@@ -114,14 +114,14 @@ fn app(global: &Global, open: Option<String>) -> Result<(), Fail> {
         drop(store);
         return linear::run(db, message, global).map_err(|e| Fail::from(Text(e)));
     }
-    calinator::app::run(store, &db, message).map_err(|e| Fail::from(Text(e)))
+    calendar::app::run(store, &db, message).map_err(|e| Fail::from(Text(e)))
 }
 
 fn version() -> Done {
     let version = env!("CARGO_PKG_VERSION");
     Done::new(
         json!({"version": version, "maintainer": output::MAINTAINER, "website": output::WEBSITE}),
-        format!("calinator {version}\nMaintained by {}\n{}", output::MAINTAINER, output::WEBSITE),
+        format!("calendar {version}\nMaintained by {}\n{}", output::MAINTAINER, output::WEBSITE),
     )
 }
 
@@ -145,13 +145,13 @@ fn run(invocation: Invocation) -> i32 {
             if machine == Format::Text {
                 eprint!("{}", e.render());
             }
-            output::report(&Fail::usage("a subcommand is missing", "calinator describe --json"), machine, "calinator");
+            output::report(&Fail::usage("a subcommand is missing", "calendar describe --json"), machine, "calendar");
             return Code::Usage.exit();
         }
         Err(e) => {
             let message = e.render().to_string();
             let first = message.lines().next().unwrap_or_default().trim_start_matches("error: ");
-            output::report(&Fail::usage(first, "calinator --help"), machine, "calinator");
+            output::report(&Fail::usage(first, "calendar --help"), machine, "calendar");
             return Code::Usage.exit();
         }
     };
@@ -196,7 +196,7 @@ fn run(invocation: Invocation) -> i32 {
     };
     // Once something is saved, a bad --fields must not turn success into a
     // failure: a retry would do it twice.
-    let saved = !global.dry_run && introspect::writes(name.trim_start_matches("calinator "));
+    let saved = !global.dry_run && introspect::writes(name.trim_start_matches("calendar "));
     let result = result.and_then(|mut done| {
         if !global.fields.is_empty() {
             let mut data = done.data.clone();
@@ -225,7 +225,7 @@ fn main() {
     let code = match invocation() {
         Ok(i) => run(i),
         Err(f) => {
-            output::report(&f, Format::Text, "calinator");
+            output::report(&f, Format::Text, "calendar");
             f.code.exit()
         }
     };

@@ -486,7 +486,7 @@ pub fn draw(f: &mut Frame, app: &App, ui: &AccountsUi) {
     };
     match &ui.page {
         Page::Welcome { sel } => {
-            let r = frame(f, app, 64, 14, "Welcome to Calinator", "enter pick  esc skip");
+            let r = frame(f, app, 64, 14, "Welcome to Calendar", "enter pick  esc skip");
             put(f.buffer_mut(), r.x, r.y, "Add an online calendar, so changes sync both ways", r.width, fg);
             put(f.buffer_mut(), r.x, r.y + 1, "with your phone and the web. You can add more later (@).", r.width, muted);
             let items = ["Google", "Outlook / Microsoft 365", "iCloud", "Other (CalDAV: Fastmail, Nextcloud…)", "Only on this computer"];
@@ -547,7 +547,7 @@ pub fn draw(f: &mut Frame, app: &App, ui: &AccountsUi) {
             let n = link.len() as u16;
             let r = frame(f, app, w as u16 + 4, n + 13, &format!("Sign in with {service}"), "c copy link  esc cancel");
             put(f.buffer_mut(), r.x, r.y, &format!("Your browser opened {service}'s sign-in page."), r.width, fg);
-            put(f.buffer_mut(), r.x, r.y + 1, "Sign in and allow Calinator to see and edit your calendars.", r.width, muted);
+            put(f.buffer_mut(), r.x, r.y + 1, "Sign in and allow Calendar to see and edit your calendars.", r.width, muted);
             let note = match copied {
                 Some(Copied::Clipboard) => "No browser? The link is copied: paste it into one.",
                 Some(Copied::Terminal) => "No browser? The link went to your terminal's clipboard.",
@@ -581,12 +581,12 @@ pub fn draw(f: &mut Frame, app: &App, ui: &AccountsUi) {
                     "iCloud needs an app-specific password (not your Apple password):",
                     "1. Open account.apple.com (ctrl+o opens it) and sign in.",
                     "2. Sign-In and Security → App-Specific Passwords → +.",
-                    "3. Name it Calinator, then copy the password here.",
+                    "3. Name it Calendar, then copy the password here.",
                 ]
             } else if folder {
                 &[
                     "The folder vdirsyncer keeps in sync (the \"path\" in its config),",
-                    "e.g. ~/.calendars. Each subfolder is a calendar. Calinator reads and",
+                    "e.g. ~/.calendars. Each subfolder is a calendar. Calendar reads and",
                     "writes the .ics files there; vdirsyncer syncs them with the server.",
                 ]
             } else {
@@ -633,7 +633,7 @@ pub fn draw(f: &mut Frame, app: &App, ui: &AccountsUi) {
                 let note = if folder {
                     "No password here: vdirsyncer signs in to the server."
                 } else {
-                    "The password is kept in the system keyring, not in Calinator's files."
+                    "The password is kept in the system keyring, not in Calendar's files."
                 };
                 put(f.buffer_mut(), r.x, note_y, note, r.width, muted);
             }

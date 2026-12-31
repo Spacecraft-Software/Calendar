@@ -99,11 +99,11 @@ mod imp {
                 actions.extend(["join", "Join call"]);
             }
             let mut hints = HashMap::new();
-            hints.insert("desktop-entry", Value::from("calinator"));
-            hints.insert("category", Value::from("x-calinator.reminder"));
+            hints.insert("desktop-entry", Value::from("calendar"));
+            hints.insert("category", Value::from("x-calendar.reminder"));
             let id = self
                 .proxy
-                .notify("Calinator", 0, "x-office-calendar", title, body, &actions, hints, 0)
+                .notify("Calendar", 0, "x-office-calendar", title, body, &actions, hints, 0)
                 .map_err(|e| format!("notification failed: {e}"))?;
             if let Ok(mut m) = self.sent.lock() {
                 m.insert(id, what);

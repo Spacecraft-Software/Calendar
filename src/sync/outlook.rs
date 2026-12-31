@@ -46,7 +46,7 @@ use crate::tz;
 const BASE: &str = "https://graph.microsoft.com/v1.0";
 /// Our UID on events made here (a named MAPI property in our own namespace).
 const UID_PROP: &str = "String {9b4f369f-a0f3-49b0-a1f7-9ef0453ed966} Name CalinatorUID";
-/// The event fields Calinator reads.
+/// The event fields Calendar reads.
 const FIELDS: &str = "id,iCalUId,subject,body,location,start,end,isAllDay,isCancelled,isOrganizer,type,seriesMasterId,\
 recurrence,originalStart,originalStartTimeZone,organizer,attendees,isReminderOn,reminderMinutesBeforeStart,onlineMeeting,\
 lastModifiedDateTime,changeKey,responseStatus";
@@ -459,7 +459,7 @@ fn object(v: &Value, me: &[String]) -> RemoteObject {
     }
     RemoteObject {
         href: v["id"].as_str().unwrap_or_default().to_string(),
-        // "2:": what Calinator reads changed (a guest's own answer), so copies
+        // "2:": what Calendar reads changed (a guest's own answer), so copies
         // stored by 0.2.0 are read again once.
         etag: format!("2:{}", tags.join(",")),
         events,
@@ -802,7 +802,7 @@ fn times(ev: &Event) -> (Value, Value) {
     }
 }
 
-/// The fields Calinator owns, as Graph JSON. `raw`: the server's copy (guest
+/// The fields Calendar owns, as Graph JSON. `raw`: the server's copy (guest
 /// details are kept from it). Guests are only written by the organizer.
 fn fields(ev: &Event, raw: &Value, organizer: bool, master: bool) -> Result<Map<String, Value>> {
     let mut f = Map::new();
@@ -871,7 +871,7 @@ fn status_error(status: u16, body: &str) -> Error {
         (403, "ErrorAccessDenied" | "AccessDenied" | "Authorization_RequestDenied") => Error::Auth(message),
         (404 | 410, _) => Error::NotFound,
         (412, _) => Error::Conflict,
-        (429, _) => Error::Server(429, "Microsoft asked Calinator to slow down; the next sync tries again".into()),
+        (429, _) => Error::Server(429, "Microsoft asked Calendar to slow down; the next sync tries again".into()),
         _ => Error::Server(status, message),
     }
 }
@@ -1005,7 +1005,7 @@ mod tests {
             tz: "Europe/Berlin".into(),
             ..Event::default()
         };
-        // Rules Calinator's quick add makes, through Outlook and back.
+        // Rules Calendar's quick add makes, through Outlook and back.
         for (rule, start) in [
             ("FREQ=DAILY", "2026-12-07 09:00"),
             ("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU", "2026-12-08 19:00"),

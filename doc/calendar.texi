@@ -1,23 +1,23 @@
 \input texinfo
 @c SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
 @c SPDX-License-Identifier: CC-BY-SA-4.0
-@setfilename calinator.info
+@setfilename calendar.info
 @documentencoding UTF-8
-@settitle Calinator Manual 0.2.12+spacecraft.1
+@settitle Calendar Manual 0.2.12+spacecraft.1
 
 @dircategory Applications
 @direntry
-* Calinator: (calinator).       A terminal calendar with two-way sync.
+* Calendar: (calendar).       A terminal calendar with two-way sync.
 @end direntry
 
 @copying
-This manual is for Calinator 0.2.12+spacecraft.1, the Spacecraft Software edition.
+This manual is for Calendar 0.2.12+spacecraft.1, the Spacecraft Software edition.
 
 Copyright @copyright{} 2026 Mohamed Hammad.  License: CC-BY-SA-4.0.
 @end copying
 
 @titlepage
-@title Calinator
+@title Calendar
 @subtitle A terminal calendar with two-way sync
 @author Mohamed Hammad
 @page
@@ -27,7 +27,7 @@ Copyright @copyright{} 2026 Mohamed Hammad.  License: CC-BY-SA-4.0.
 @contents
 
 @node Top
-@top Calinator
+@top Calendar
 
 @insertcopying
 
@@ -37,14 +37,14 @@ Copyright @copyright{} 2026 Mohamed Hammad.  License: CC-BY-SA-4.0.
 * Accounts::            Sync with calendar services.
 * Themes::              Colors and how one is chosen.
 * Accessibility::       Line-by-line mode for screen readers.
-* Terminal features::   Protocols Calinator uses.
+* Terminal features::   Protocols Calendar uses.
 * Files::               Where data and settings live.
 @end menu
 
 @node The app
 @chapter The app
 
-Run @command{calinator} to open the day, week, month and agenda views.
+Run @command{calendar} to open the day, week, month and agenda views.
 Press @kbd{?} to see every key.  To change a key, press @kbd{S} and choose
 Keys, or edit the @code{[keys]} table of the settings file.
 
@@ -57,14 +57,14 @@ paste text in a field, use the keys of your terminal.  @kbd{Ctrl-C} quits.
 @chapter Command line
 
 @example
-calinator agenda --days 3
-calinator event list --from today --to fri --json
-calinator event create "dentist fri 3pm-4pm"
-calinator event edit ID --title "Dentist"
-calinator event delete ID --scope this --start 2026-11-02T05:30:00Z --yes
-calinator search dentist
-calinator calendar list
-calinator sync
+calendar agenda --days 3
+calendar event list --from today --to fri --json
+calendar event create "dentist fri 3pm-4pm"
+calendar event edit ID --title "Dentist"
+calendar event delete ID --scope this --start 2026-11-02T05:30:00Z --yes
+calendar search dentist
+calendar calendar list
+calendar sync
 @end example
 
 The older plural forms, such as @code{events list}, still work.
@@ -76,10 +76,10 @@ do and changes nothing.  Outside a terminal, a delete needs @option{--yes}.
 
 @section Output for programs
 When the output is not a terminal, or an agent or CI variable is set
-(@env{AI_AGENT}, @env{AGENT}, @env{CI}), Calinator writes JSON:
+(@env{AI_AGENT}, @env{AGENT}, @env{CI}), Calendar writes JSON:
 
 @example
-@{"metadata":@{"tool":"calinator",@dots{}@},"data":@dots{}@}
+@{"metadata":@{"tool":"calendar",@dots{}@},"data":@dots{}@}
 @end example
 
 Errors are JSON on standard error, with a @code{hint} that is a command to
@@ -87,12 +87,12 @@ run.  Exit codes are 0 done, 1 failed, 2 usage, 3 not found, 4 not allowed
 and 5 conflict.  @option{--format} chooses @code{json}, @code{jsonl},
 @code{yaml} or @code{csv}, and @option{--fields} keeps only some fields.
 
-@code{calinator schema} prints a JSON Schema of every command,
-@code{calinator describe} lists them, and @code{calinator mcp} serves them
+@code{calendar schema} prints a JSON Schema of every command,
+@code{calendar describe} lists them, and @code{calendar mcp} serves them
 over the Model Context Protocol.
 
 @section Status bar
-@code{calinator bar} (or @code{calinator --bar}) prints the next event in the
+@code{calendar bar} (or @code{calendar --bar}) prints the next event in the
 JSON format of Waybar.
 
 @node Accounts
@@ -103,18 +103,18 @@ any CalDAV server, or a folder that vdirsyncer keeps.  Passwords and sign-ins
 are kept in the system keyring.
 
 Google and Microsoft sign-in use the app registrations of the original
-Calinator project (Manookian LLC).  To use your own registrations, set
-@env{CALINATOR_GOOGLE_CLIENT_ID}, @env{CALINATOR_GOOGLE_CLIENT_SECRET} and
-@env{CALINATOR_MICROSOFT_CLIENT_ID}.
+Calendar project (Manookian LLC).  To use your own registrations, set
+@env{CALENDAR_GOOGLE_CLIENT_ID}, @env{CALENDAR_GOOGLE_CLIENT_SECRET} and
+@env{CALENDAR_MICROSOFT_CLIENT_ID}.
 
 When an event changed in two places, the server's version wins.  Yours is
-kept: press @kbd{!}, or run @code{calinator conflict list}.
+kept: press @kbd{!}, or run @code{calendar conflict list}.
 
 @node Themes
 @chapter Themes
 
 Press @kbd{T} to choose a theme.  The default, @code{system}, follows the
-first of these that names a theme Calinator has:
+first of these that names a theme Calendar has:
 
 @enumerate
 @item @option{--theme}, then the @code{theme} setting.
@@ -127,7 +127,7 @@ first of these that names a theme Calinator has:
 Then a variant of that palette can apply.  @env{NO_COLOR} gives
 @code{steelbore-mono}, @code{cvd = true} in a @file{theme.toml} gives the
 color-vision-deficiency variant, and accessible mode gives the high-contrast
-variant.  @code{calinator doctor} says which theme is in use and why.
+variant.  @code{calendar doctor} says which theme is in use and why.
 
 @node Accessibility
 @chapter Accessibility
@@ -141,7 +141,7 @@ dumb terminal turns it on too.  Type @code{help} inside it.
 @node Terminal features
 @chapter Terminal features
 
-Where the terminal supports them, Calinator uses the kitty keyboard protocol,
+Where the terminal supports them, Calendar uses the kitty keyboard protocol,
 copy with OSC 52, the OSC 9;4 progress indicator and the OSC 22 mouse
 pointer.  It sends none of these to a pipe or under an agent.  To force one on
 or off, use @option{--term-protocols} or @env{SPACECRAFT_TERM_PROTOCOLS},
@@ -151,9 +151,9 @@ for example @code{-all,+progress}.
 @chapter Files
 
 @table @file
-@item ~/.local/share/calinator/calinator.db
+@item ~/.local/share/calendar/calendar.db
 The calendar data.  @option{--db} names another file.
-@item ~/.config/calinator/config.toml
+@item ~/.config/calendar/config.toml
 Settings and keys.
 @end table
 

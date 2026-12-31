@@ -68,7 +68,7 @@ pub enum Dialog {
         sel: usize,
     },
     Quit,
-    /// First start: may Calinator look for updates?
+    /// First start: may Calendar look for updates?
     UpdateAsk,
     /// A new version: what's new, install it, then restart.
     Update {
@@ -84,7 +84,7 @@ pub enum UpdateState {
     Installing,
     /// Installed into this program file.
     Done(std::path::PathBuf),
-    /// Calinator can't replace itself; the user runs a command.
+    /// Calendar can't replace itself; the user runs a command.
     Manual(crate::update::Manual),
     Failed(String),
 }
@@ -656,7 +656,7 @@ pub fn key(app: &mut App, k: KeyEvent) {
             app.settings.update_check = yes;
             app.apply_settings();
             if yes {
-                app.flash("Calinator looks for updates once a day");
+                app.flash("Calendar looks for updates once a day");
                 if crate::update::take_due() {
                     app.check_update(false);
                 }
@@ -1183,7 +1183,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         Dialog::Conflicts { sel } => super::accounts::draw_conflicts(f, app, *sel),
         Dialog::UpdateAsk => {
             let r = frame(f, app, 60, 7, "Updates", "y yes  n no");
-            put(f.buffer_mut(), r.x, r.y - 1, "May Calinator look for a new version once a day?", r.width, fg);
+            put(f.buffer_mut(), r.x, r.y - 1, "May Calendar look for a new version once a day?", r.width, fg);
             put(f.buffer_mut(), r.x, r.y + 1, "It asks GitHub for the version number, nothing else.", r.width, muted);
             put(f.buffer_mut(), r.x, r.y + 2, "You decide each time whether to install.", r.width, muted);
         }
@@ -1198,7 +1198,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             let l = UpdateLayout::new(rel, state, f.area());
             let top = (*scroll).min(l.max_scroll());
             let hints = if l.max_scroll() > 0 { format!("↑↓ scroll  {hints}") } else { hints.to_string() };
-            let r = frame(f, app, l.w, l.h, &format!("Calinator v{} is out", rel.version), &hints);
+            let r = frame(f, app, l.w, l.h, &format!("Calendar v{} is out", rel.version), &hints);
             let buf = f.buffer_mut();
             put(
                 buf,
@@ -1227,7 +1227,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             }
         }
         Dialog::Quit => {
-            let r = frame(f, app, 40, 5, "Quit Calinator?", "y quit  esc stay");
+            let r = frame(f, app, 40, 5, "Quit Calendar?", "y quit  esc stay");
             put(f.buffer_mut(), r.x, r.y - 1, "Everything is saved.", r.width, muted);
         }
     }

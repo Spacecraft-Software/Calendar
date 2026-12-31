@@ -41,7 +41,7 @@ and in the project's `LICENSE` file.
 
 ## Upstream Code
 
-Calinator includes code by Stepan Manookian under the MIT license. See
+Calendar includes code by Stepan Manookian under the MIT license. See
 [`LICENSES/MIT.txt`](./LICENSES/MIT.txt) and [`CREDITS.md`](./CREDITS.md).
 
 ## Contributions, Suggestions, and Forks

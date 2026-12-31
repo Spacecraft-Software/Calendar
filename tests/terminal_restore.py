@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Start the app on a pseudo-terminal, signal it, and check it gave the terminal back.
 
-Usage: python3 tests/terminal_restore.py path/to/calinator
+Usage: python3 tests/terminal_restore.py path/to/calendar
 """
 
 import fcntl
@@ -35,7 +35,7 @@ def read(fd, seconds, until=None):
 
 def check(binary, sig):
     home = tempfile.mkdtemp()
-    env = {"HOME": home, "XDG_DATA_HOME": home, "CALINATOR_CONFIG": f"{home}/c.toml", "TERM": "xterm-256color", "PATH": os.environ["PATH"]}
+    env = {"HOME": home, "XDG_DATA_HOME": home, "CALENDAR_CONFIG": f"{home}/c.toml", "TERM": "xterm-256color", "PATH": os.environ["PATH"]}
     pid, fd = pty.fork()
     if pid == 0:
         os.execve(binary, [binary, "--db", f"{home}/cal.db"], env)

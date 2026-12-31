@@ -4,12 +4,12 @@
 //! on either side, repeating-event edits, moves between calendars, guest
 //! notifications.
 
-use calinator::accounts::{Account, Kind};
-use calinator::edit::{self, Changes, Scope, Target};
-use calinator::model::{Event, new_id};
-use calinator::store::Store;
-use calinator::sync::engine::{Report, sync_account};
-use calinator::sync::fake::Fake;
+use calendar::accounts::{Account, Kind};
+use calendar::edit::{self, Changes, Scope, Target};
+use calendar::model::{Event, new_id};
+use calendar::store::Store;
+use calendar::sync::engine::{Report, sync_account};
+use calendar::sync::fake::Fake;
 use chrono::{NaiveDateTime, Utc};
 use chrono_tz::Tz;
 

@@ -80,7 +80,7 @@ pub const ICLOUD_PASSWORD_PAGE: &str = "https://account.apple.com/account/manage
 // ---------------------------------------------------------------- keyring
 
 /// Keyring service name for every secret we store.
-const SERVICE: &str = "calinator";
+const SERVICE: &str = "calendar";
 
 #[cfg(target_os = "macos")]
 const NO_KEYRING: &str = "Could not open the macOS Keychain.";
@@ -92,15 +92,28 @@ static STORE: Mutex<Option<Arc<SecretStore>>> = Mutex::new(None);
 
 /// Saves a secret (password or refresh token) for an account.
 pub fn set_secret(account_id: &str, value: &str) -> Result<(), String> {
-    match entry(account_id)?.set_password(value) {
+    match entry(SERVICE, account_id)?.set_password(value) {
         Err(KeyringError::Ambiguous(found)) => found.iter().try_for_each(|e| e.set_password(value)).map_err(keyring_error),
         other => other.map_err(keyring_error),
     }
 }
 
-/// The saved secret for an account; `None` when there is none.
+/// The saved secret for an account; `None` when there is none. A secret saved
+/// under the old name is copied to the current one.
 pub fn get_secret(account_id: &str) -> Result<Option<String>, String> {
-    match entry(account_id)?.get_password() {
+    if let Some(value) = read_secret(SERVICE, account_id)? {
+        return Ok(Some(value));
+    }
+    let old = read_secret(crate::legacy::NAME, account_id)?;
+    if let Some(value) = &old {
+        // Best effort: the old entry still works if this fails.
+        let _ = set_secret(account_id, value);
+    }
+    Ok(old)
+}
+
+fn read_secret(service: &str, account_id: &str) -> Result<Option<String>, String> {
+    match entry(service, account_id)?.get_password() {
         Ok(value) => Ok(Some(value)),
         Err(KeyringError::NoEntry) => Ok(None),
         Err(KeyringError::Ambiguous(found)) => found.first().map(Entry::get_password).transpose().map_err(keyring_error),
@@ -108,16 +121,17 @@ pub fn get_secret(account_id: &str) -> Result<Option<String>, String> {
     }
 }
 
-/// Removes the secret for an account. Ok when there is none.
+/// Removes the secret for an account. Ok when there is none. An entry under the
+/// old name is left: the old program may still use it.
 pub fn delete_secret(account_id: &str) -> Result<(), String> {
-    match entry(account_id)?.delete_credential() {
+    match entry(SERVICE, account_id)?.delete_credential() {
         Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
         Err(KeyringError::Ambiguous(found)) => found.iter().try_for_each(Entry::delete_credential).map_err(keyring_error),
         Err(e) => Err(keyring_error(e)),
     }
 }
 
-fn entry(account_id: &str) -> Result<Entry, String> {
+fn entry(service: &str, account_id: &str) -> Result<Entry, String> {
     let store = {
         let mut slot = STORE.lock().unwrap_or_else(|e| e.into_inner());
         match slot.as_ref() {
@@ -129,7 +143,7 @@ fn entry(account_id: &str) -> Result<Entry, String> {
             }
         }
     };
-    store.build(SERVICE, account_id, None).map_err(keyring_error)
+    store.build(service, account_id, None).map_err(keyring_error)
 }
 
 /// Simple words for keyring failures. A failed connection is dropped so the

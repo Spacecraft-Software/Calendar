@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Stepan Manookian
 // SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
 // SPDX-License-Identifier: GPL-3.0-or-later AND MIT
-//! `calinator doctor`: checks the calendar file, zone, keyring, reminders,
+//! `calendar doctor`: checks the calendar file, zone, keyring, reminders,
 //! daemon and theme, in plain words.
 
 use std::path::Path;
@@ -114,7 +114,7 @@ pub fn run(db: &Path, preview: bool) -> Vec<Check> {
     if crate::daemon::is_active() {
         out.push(check(true, "Reminder service", "running: reminders work with the app closed"));
     } else {
-        out.push(check(false, "Reminder service", "not running: reminders only while the app is open. Fix: calinator daemon --install"));
+        out.push(check(false, "Reminder service", "not running: reminders only while the app is open. Fix: calendar daemon --install"));
     }
 
     let theme = crate::app::theme::load(&s.theme);
@@ -146,6 +146,6 @@ pub fn run(db: &Path, preview: bool) -> Vec<Check> {
             format!("{}: {}", theme.label, weak.join(", "))
         },
     ));
-    out.push(check(true, "Bar", if s.show_in_bar { "on (calinator --bar)" } else { "off in Settings" }));
+    out.push(check(true, "Bar", if s.show_in_bar { "on (calendar --bar)" } else { "off in Settings" }));
     out
 }

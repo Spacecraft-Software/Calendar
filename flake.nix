@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 
 {
-  description = "Calinator, a terminal calendar with two-way sync";
+  description = "Calendar, a terminal calendar with two-way sync";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -18,18 +18,18 @@
       packages = forLinuxSystems (
         system:
         let
-          calinator = nixpkgs.legacyPackages.${system}.callPackage ./packaging/default.nix { };
+          calendar = nixpkgs.legacyPackages.${system}.callPackage ./packaging/default.nix { };
         in
         {
-          inherit calinator;
-          default = calinator;
+          inherit calendar;
+          default = calendar;
         }
       );
     in
     {
       inherit packages;
       checks = forLinuxSystems (system: {
-        inherit (packages.${system}) calinator;
+        inherit (packages.${system}) calendar;
       });
       devShells = forLinuxSystems (
         system:

@@ -138,7 +138,7 @@ impl CalDav {
     fn run(&self, method: &str, url: &str, headers: &[(&str, &str)], body: Option<&str>) -> Result<http::Response<ureq::Body>> {
         if !trusted(&self.base_url, url) {
             return Err(Error::Local(format!(
-                "the server sent Calinator to {}, a different server than {}. Calinator doesn't send your password there. If that is really your calendar server, add the account with that address",
+                "the server sent Calendar to {}, a different server than {}. Calendar doesn't send your password there. If that is really your calendar server, add the account with that address",
                 origin(url),
                 origin(&self.base_url)
             )));

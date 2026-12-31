@@ -8,8 +8,8 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use calinator::sync::Provider;
-use calinator::sync::caldav::CalDav;
+use calendar::sync::Provider;
+use calendar::sync::caldav::CalDav;
 
 /// Answers every request on `l` with `reply`, and reports each request's text.
 fn serve(l: TcpListener, reply: String, seen: mpsc::Sender<String>) {

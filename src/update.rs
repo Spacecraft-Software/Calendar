@@ -19,13 +19,13 @@ use crate::store::data_dir;
 
 type Result<T, E = String> = std::result::Result<T, E>;
 
-const API: &str = "https://api.github.com/repos/Spacecraft-Software/calinator/releases/latest";
+const API: &str = "https://api.github.com/repos/Spacecraft-Software/Calendar/releases/latest";
 #[cfg(target_os = "macos")]
-const ASSET: &str = "calinator-universal-macos.tar.gz";
+const ASSET: &str = "calendar-universal-macos.tar.gz";
 #[cfg(not(target_os = "macos"))]
-const ASSET: &str = "calinator-x86_64-linux.tar.gz";
-/// The install line from the README: also the way to update when Calinator can't.
-pub const INSTALL_CMD: &str = "curl -fsSL https://raw.githubusercontent.com/Spacecraft-Software/calinator/main/install.sh | sh";
+const ASSET: &str = "calendar-x86_64-linux.tar.gz";
+/// The install line from the README: also the way to update when Calendar can't.
+pub const INSTALL_CMD: &str = "curl -fsSL https://raw.githubusercontent.com/Spacecraft-Software/Calendar/main/install.sh | sh";
 const DAY: u64 = 24 * 60 * 60;
 
 pub fn current() -> &'static str {
@@ -49,7 +49,7 @@ impl Release {
     }
 }
 
-/// Why Calinator can't replace itself, and what to run instead.
+/// Why Calendar can't replace itself, and what to run instead.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Manual {
     pub why: String,
@@ -63,13 +63,13 @@ fn agent(secs: u64) -> ureq::Agent {
 fn get(url: &str, secs: u64, max: u64) -> Result<Vec<u8>> {
     let mut resp = agent(secs)
         .get(url)
-        .header("User-Agent", &format!("calinator/{}", current()))
+        .header("User-Agent", &format!("calendar/{}", current()))
         .header("Accept", "application/vnd.github+json")
         .call()
         .map_err(|_| "can't reach GitHub: check that you are online".to_string())?;
     match resp.status().as_u16() {
         200 => {}
-        404 => return Err("no release of Calinator has been published yet".into()),
+        404 => return Err("no release of Calendar has been published yet".into()),
         403 | 429 => return Err("GitHub is busy right now: try again in an hour".into()),
         s => return Err(format!("GitHub answered with an error ({s})")),
     }
@@ -81,7 +81,7 @@ fn get(url: &str, secs: u64, max: u64) -> Result<Vec<u8>> {
 /// The newest release on GitHub.
 pub fn latest() -> Result<Release> {
     let body = get(API, 15, 1 << 20)?;
-    let v: serde_json::Value = serde_json::from_slice(&body).map_err(|_| "GitHub sent an answer Calinator can't read".to_string())?;
+    let v: serde_json::Value = serde_json::from_slice(&body).map_err(|_| "GitHub sent an answer Calendar can't read".to_string())?;
     parse_release(&v)
 }
 
@@ -149,15 +149,15 @@ pub(crate) fn running_file(p: &Path) -> PathBuf {
     }
 }
 
-/// Where the running program lives, if Calinator may replace it.
+/// Where the running program lives, if Calendar may replace it.
 pub fn target() -> Result<PathBuf, Manual> {
     let exe = std::env::current_exe()
         .map(|p| running_file(&p))
         .and_then(|p| p.canonicalize())
-        .map_err(|_| Manual { why: "Calinator can't find its own program file.".into(), cmd: INSTALL_CMD.into() })?;
+        .map_err(|_| Manual { why: "Calendar can't find its own program file.".into(), cmd: INSTALL_CMD.into() })?;
     // Nix: the program lives in the read-only store; Nix updates it.
     if exe.starts_with("/nix/store") {
-        return Err(Manual { why: "It was installed with Nix, so Nix updates it.".into(), cmd: "nix profile upgrade calinator".into() });
+        return Err(Manual { why: "It was installed with Nix, so Nix updates it.".into(), cmd: "nix profile upgrade calendar".into() });
     }
     if let Some(pkg) = Command::new("pacman")
         .args(["-Qoq", &exe.to_string_lossy()])
@@ -174,20 +174,20 @@ pub fn target() -> Result<PathBuf, Manual> {
     }
     let dir = exe.parent().unwrap_or(Path::new("/"));
     if !writable(dir) {
-        return Err(Manual { why: format!("Calinator can't write to {}.", dir.display()), cmd: INSTALL_CMD.into() });
+        return Err(Manual { why: format!("Calendar can't write to {}.", dir.display()), cmd: INSTALL_CMD.into() });
     }
     Ok(exe)
 }
 
 fn writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".calinator-write-test-{}", std::process::id()));
+    let probe = dir.join(format!(".calendar-write-test-{}", std::process::id()));
     let ok = std::fs::OpenOptions::new().write(true).create_new(true).open(&probe).is_ok();
     let _ = std::fs::remove_file(&probe);
     ok
 }
 
 /// Download `rel`, check it, and put it in place of the running program.
-/// The running Calinator keeps working; the new version starts next time.
+/// The running Calendar keeps working; the new version starts next time.
 pub fn install(rel: &Release) -> Result<PathBuf> {
     let exe = target().map_err(|m| format!("{} Run: {}", m.why, m.cmd))?;
     let sums = get(&rel.sha_url, 30, 4096).map_err(|e| format!("the checksum file: {e}"))?;
@@ -224,13 +224,13 @@ fn unpack_and_swap(tmp: &Path, tar: &[u8], version: &str, exe: &Path) -> Result<
     let archive = tmp.join(ASSET);
     std::fs::write(&archive, tar).map_err(|e| format!("can't save the download: {e}"))?;
     let ok = Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(tmp).status().is_ok_and(|s| s.success());
-    let new = tmp.join("calinator");
+    let new = tmp.join("calendar");
     if !ok || !new.is_file() {
         return Err("the download could not be unpacked".into());
     }
     // The new program must run here and say it is the version we asked for.
     let says = Command::new(&new).arg("--version").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
-    if says.as_deref().and_then(|s| s.lines().next()) != Some(&format!("calinator {version}")) {
+    if says.as_deref().and_then(|s| s.lines().next()) != Some(&format!("calendar {version}")) {
         return Err(format!("the new version does not start on this computer (it says: {})", says.unwrap_or_default()));
     }
     swap(&new, exe)?;
@@ -241,8 +241,8 @@ fn unpack_and_swap(tmp: &Path, tar: &[u8], version: &str, exe: &Path) -> Result<
 /// Replace `exe` with `new` so that a failure at any step leaves a working program.
 fn swap(new: &Path, exe: &Path) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
-    let next = exe.with_file_name("calinator.new");
-    let bak = exe.with_file_name("calinator.bak");
+    let next = exe.with_file_name("calendar.new");
+    let bak = exe.with_file_name("calendar.bak");
     std::fs::copy(new, &next).map_err(|e| format!("can't write {}: {e}", next.display()))?;
     std::fs::set_permissions(&next, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
     std::fs::rename(exe, &bak).map_err(|e| format!("can't move {}: {e}", exe.display()))?;
@@ -260,17 +260,17 @@ fn refresh_desktop_files(tmp: &Path, exe: &Path) {
     let share = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"));
-    let desktop = share.join("applications/calinator.desktop");
+    let desktop = share.join("applications/calendar.desktop");
     if desktop.exists()
-        && let Ok(s) = std::fs::read_to_string(tmp.join("calinator.desktop"))
+        && let Ok(s) = std::fs::read_to_string(tmp.join("calendar.desktop"))
     {
         // Same as install.sh: the launcher points at this program file.
-        let s = s.replace("Exec=calinator", &format!("Exec={}", exe.display()));
+        let s = s.replace("Exec=calendar", &format!("Exec={}", exe.display()));
         let _ = std::fs::write(&desktop, s);
     }
-    let icon = share.join("icons/hicolor/scalable/apps/calinator.svg");
+    let icon = share.join("icons/hicolor/scalable/apps/calendar.svg");
     if icon.exists() {
-        let _ = std::fs::copy(tmp.join("calinator.svg"), icon);
+        let _ = std::fs::copy(tmp.join("calendar.svg"), icon);
     }
 }
 
@@ -322,9 +322,9 @@ pub fn skipped(version: &str) -> bool {
 
 // ---------------- command line ----------------
 
-/// `calinator update`
+/// `calendar update`
 pub fn command(dry_run: bool) -> Result<Done, Fail> {
-    let fail = |e: String| Fail::new(Code::General, e, "calinator update --dry-run --json");
+    let fail = |e: String| Fail::new(Code::General, e, "calendar update --dry-run --json");
     let _spinner = crate::protocols::progress();
     let rel = latest().map_err(fail)?;
     let available = newer(&rel.version, current());
@@ -332,7 +332,7 @@ pub fn command(dry_run: bool) -> Result<Done, Fail> {
     if !available {
         return Ok(Done::new(data, format!("You have the newest version (v{}).", current())));
     }
-    let mut text = format!("Calinator v{} is out. You have v{}.", rel.version, current());
+    let mut text = format!("Calendar v{} is out. You have v{}.", rel.version, current());
     for l in &rel.notes {
         text.push_str(&format!("\n  {l}"));
     }
@@ -344,7 +344,7 @@ pub fn command(dry_run: bool) -> Result<Done, Fail> {
     }
     let path = install(&rel).map_err(fail)?;
     data["path"] = json!(path.display().to_string());
-    text.push_str(&format!("\nUpdated {}. Restart Calinator to use it.", path.display()));
+    text.push_str(&format!("\nUpdated {}. Restart Calendar to use it.", path.display()));
     Ok(Done::new(data, text))
 }
 
@@ -355,7 +355,7 @@ mod tests {
     #[test]
     fn updates_come_from_this_edition() {
         for url in [API, INSTALL_CMD] {
-            assert!(url.contains("Spacecraft-Software/calinator"), "{url}");
+            assert!(url.contains("Spacecraft-Software/Calendar"), "{url}");
         }
     }
 
@@ -409,23 +409,23 @@ mod tests {
     #[test]
     fn download_folder_is_private_and_fresh() {
         use std::os::unix::fs::PermissionsExt;
-        let base = std::env::temp_dir().join(format!("calinator-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("calendar-test-{}", std::process::id()));
         std::fs::create_dir_all(&base).unwrap();
         let dir = work_dir(&base).unwrap();
         assert!(dir.starts_with(&base));
         assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
         // Anything left over from an earlier try is cleared out.
-        std::fs::write(dir.join("calinator"), b"old").unwrap();
+        std::fs::write(dir.join("calendar"), b"old").unwrap();
         let again = work_dir(&base).unwrap();
-        assert!(!again.join("calinator").exists());
+        assert!(!again.join("calendar").exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn a_program_replaced_while_running_is_found_at_its_place() {
-        let dir = std::env::temp_dir().join(format!("calinator-exe-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("calendar-exe-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("calinator");
+        let file = dir.join("calendar");
         std::fs::write(&file, "new").unwrap();
         let deleted = PathBuf::from(format!("{} (deleted)", file.display()));
         assert_eq!(running_file(&deleted), file);

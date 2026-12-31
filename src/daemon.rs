@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 //! Background work: sync, reminders and subscribed calendars. Runs inside
 //! the app (on its own thread, so the screen never waits) and as
-//! `calinator daemon`, a systemd user service, so the bar stays fresh and
+//! `calendar daemon`, a systemd user service, so the bar stays fresh and
 //! reminders show when the app is closed.
 
 use std::ffi::OsStr;
@@ -18,7 +18,7 @@ use crate::store::Store;
 use crate::sync::runner::{self, Outcome};
 use crate::{remind, webcal};
 
-pub const UNIT: &str = "calinator.service";
+pub const UNIT: &str = "calendar.service";
 
 /// Subscribed calendars are downloaded again this often.
 const REFRESH: Duration = Duration::from_secs(3600);
@@ -72,7 +72,7 @@ impl Background {
             changed = true;
             match runner::sync_all(&self.db, None) {
                 Ok(Outcome::Done(results)) => log.extend(results.iter().map(runner::summary)),
-                Ok(Outcome::Busy) => log.push("another Calinator is syncing; skipped this round".into()),
+                Ok(Outcome::Busy) => log.push("another Calendar is syncing; skipped this round".into()),
                 Ok(Outcome::NoAccounts) => {}
                 Err(e) => log.push(format!("sync: {e}")),
             }
@@ -137,9 +137,9 @@ impl Background {
     }
 }
 
-/// `calinator daemon`: rounds every 15 s, forever. Logs to stderr (the journal).
+/// `calendar daemon`: rounds every 15 s, forever. Logs to stderr (the journal).
 pub fn run(db: &Path) -> ! {
-    eprintln!("calinator daemon: sync and reminders on");
+    eprintln!("calendar daemon: sync and reminders on");
     let mut bg = Background::new(db);
     loop {
         for l in bg.step(false, || {}).0 {
@@ -175,7 +175,7 @@ fn lasting_path(exe: PathBuf, path_var: Option<&OsStr>) -> PathBuf {
 fn unit_text(exe: &Path, db: Option<&Path>) -> String {
     let db_arg = db.map(|d| format!(" --db {}", d.display())).unwrap_or_default();
     format!(
-        "[Unit]\nDescription=Calinator reminders\nAfter=graphical-session.target\n\n\
+        "[Unit]\nDescription=Calendar reminders\nAfter=graphical-session.target\n\n\
          [Service]\nExecStart={}{db_arg} daemon\nRestart=on-failure\nRestartSec=30\n\n\
          [Install]\nWantedBy=default.target\n",
         exe.display()
@@ -198,7 +198,14 @@ pub fn install(db: Option<&Path>) -> Result<String, String> {
     std::fs::write(&path, unit_text(&exe, db)).map_err(|e| format!("{}: {e}", path.display()))?;
     systemctl(&["daemon-reload"])?;
     systemctl(&["enable", "--now", UNIT])?;
-    Ok(format!("Installed and started {UNIT}. Logs: journalctl --user -u calinator"))
+    let mut message = format!("Installed and started {UNIT}. Logs: journalctl --user -u calendar");
+    let old = format!("{}.service", crate::legacy::NAME);
+    if path.with_file_name(&old).exists() {
+        message.push_str(&format!(
+            "\nThe old reminder service is still there. To stop double reminders: systemctl --user disable --now {old}"
+        ));
+    }
+    Ok(message)
 }
 
 /// Stops the service and removes the unit.
@@ -217,20 +224,20 @@ mod tests {
 
     #[test]
     fn service_path_survives_a_package_upgrade() {
-        let root = std::env::temp_dir().join(format!("calinator-lasting-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("calendar-lasting-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let (cellar, bin, other) = (root.join("Cellar/calinator/0.2.8/bin"), root.join("bin"), root.join("other"));
+        let (cellar, bin, other) = (root.join("Cellar/calendar/0.2.8/bin"), root.join("bin"), root.join("other"));
         for d in [&cellar, &bin, &other] {
             std::fs::create_dir_all(d).unwrap();
         }
-        let exe = cellar.join("calinator");
+        let exe = cellar.join("calendar");
         std::fs::write(&exe, "program").unwrap();
-        std::os::unix::fs::symlink(&exe, bin.join("calinator")).unwrap();
-        std::fs::write(other.join("calinator"), "another program").unwrap();
+        std::os::unix::fs::symlink(&exe, bin.join("calendar")).unwrap();
+        std::fs::write(other.join("calendar"), "another program").unwrap();
         let on = |dirs: &[&Path]| lasting_path(exe.clone(), Some(&std::env::join_paths(dirs).unwrap()));
 
-        assert_eq!(on(&[&root, &bin]), bin.join("calinator"));
-        // Another calinator comes first, or none is on PATH: name this one.
+        assert_eq!(on(&[&root, &bin]), bin.join("calendar"));
+        // Another calendar comes first, or none is on PATH: name this one.
         assert_eq!(on(&[&other, &bin]), exe);
         assert_eq!(on(&[&root]), exe);
         assert_eq!(lasting_path(exe.clone(), None), exe);
@@ -239,8 +246,8 @@ mod tests {
 
     #[test]
     fn unit_runs_this_binary_with_custom_db() {
-        let u = unit_text(Path::new("/usr/bin/calinator"), Some(Path::new("/tmp/c.db")));
-        assert!(u.contains("ExecStart=/usr/bin/calinator --db /tmp/c.db daemon\n"));
-        assert!(unit_text(Path::new("/usr/bin/calinator"), None).contains("ExecStart=/usr/bin/calinator daemon\n"));
+        let u = unit_text(Path::new("/usr/bin/calendar"), Some(Path::new("/tmp/c.db")));
+        assert!(u.contains("ExecStart=/usr/bin/calendar --db /tmp/c.db daemon\n"));
+        assert!(unit_text(Path::new("/usr/bin/calendar"), None).contains("ExecStart=/usr/bin/calendar daemon\n"));
     }
 }

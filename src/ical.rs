@@ -432,7 +432,7 @@ pub fn write(events: &[Event], user: Tz, notify: bool) -> String {
     write_merged(events, None, user, notify)
 }
 
-/// Like [`write`], keeping what Calinator does not edit from `base` (the
+/// Like [`write`], keeping what Calendar does not edit from `base` (the
 /// object as the server has it): unknown properties and parameters of each
 /// VEVENT (matched by instance), calendar-level properties and zone
 /// definitions we do not write ourselves. Alarms are replaced by ours;
@@ -445,7 +445,7 @@ pub fn write_merged(events: &[Event], base: Option<&str>, user: Tz, notify: bool
     let mut rows: Vec<&Event> = events.iter().collect();
     rows.sort_by_key(|e| e.recurrence_id);
     let mut out = String::new();
-    for line in ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Calinator//EN", "CALSCALE:GREGORIAN"] {
+    for line in ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Calendar//EN", "CALSCALE:GREGORIAN"] {
         fold(line, &mut out);
     }
     if let Some(c) = calendar {
@@ -488,7 +488,7 @@ fn video_url(v: &str) -> bool {
     v.starts_with("https://") && VIDEO_HOSTS.iter().any(|h| v.contains(h))
 }
 
-/// Properties Calinator reads, and so writes itself.
+/// Properties Calendar reads, and so writes itself.
 fn modeled(p: &Prop) -> bool {
     match p.name.as_str() {
         "UID"
@@ -1006,7 +1006,7 @@ DTEND;TZID=America/New_York:20261116T130000\r\nSUMMARY:Dropped\r\nX-DROP:yes\r\n
         let text = write_merged(&evs, Some(PHONE), user, true);
         let cal = &parse(&text)[0];
         assert_eq!(cal.get("X-WR-CALNAME").unwrap().value, "Home");
-        assert_eq!(cal.get("PRODID").unwrap().value, "-//Calinator//EN");
+        assert_eq!(cal.get("PRODID").unwrap().value, "-//Calendar//EN");
         assert!(cal.get("METHOD").is_none());
         let tzids: Vec<&str> =
             cal.children.iter().filter(|c| c.name == "VTIMEZONE").map(|c| c.get("TZID").unwrap().value.as_str()).collect();

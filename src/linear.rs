@@ -20,7 +20,7 @@ const HELP: &str = "Commands:
   delete ID              delete an event (add --scope all for a repeating one)
   sync                   sync every account
   quit                   leave
-Other calinator commands work too, e.g. calendar list. Not here: update,
+Other calendar commands work too, e.g. calendar list. Not here: update,
 daemon, schema, describe and mcp. Put quotes around a value with spaces.";
 
 /// Splits a typed line at spaces. A quote opens at the start of a word or
@@ -65,7 +65,7 @@ fn one(db: &std::path::Path, line: &str, session: &Global) {
         println!("[ERROR] A quote is not closed in “{}”.\n", plain(line));
         return;
     };
-    let argv = ["calinator".to_string(), "--db".into(), db.display().to_string()].into_iter().chain(typed);
+    let argv = ["calendar".to_string(), "--db".into(), db.display().to_string()].into_iter().chain(typed);
     match Cli::try_parse_from(argv) {
         Ok(Cli {
             command: Some(Command::Update | Command::Daemon { .. } | Command::Schema | Command::Describe | Command::Mcp), ..
@@ -79,7 +79,7 @@ fn one(db: &std::path::Path, line: &str, session: &Global) {
             global.verbose |= session.verbose;
             match cli::execute(&global, &command) {
                 Ok(done) => println!("{}\n", done.text),
-                Err(f) => output::report(&f, Format::Text, "calinator"),
+                Err(f) => output::report(&f, Format::Text, "calendar"),
             }
         }
         _ => println!("[ERROR] I did not understand “{}”. Type help.\n", plain(line)),
@@ -88,13 +88,13 @@ fn one(db: &std::path::Path, line: &str, session: &Global) {
 
 /// Reads commands until `quit` or the end of input.
 pub fn run(db: PathBuf, message: Option<String>, session: &Global) -> std::io::Result<()> {
-    println!("Calinator, accessible mode. Type help for commands, quit to leave.\n");
+    println!("Calendar, accessible mode. Type help for commands, quit to leave.\n");
     if let Some(m) = message {
         println!("{}\n", plain(&m));
     }
     one(&db, "today", session);
     loop {
-        print!("calinator> ");
+        print!("calendar> ");
         std::io::stdout().flush()?;
         // Stdin is not held locked: a command may ask a question of its own.
         let mut line = String::new();

@@ -73,7 +73,7 @@ fn meta(dir: &Path, name: &str) -> Option<String> {
 }
 
 fn writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".calinator-write-test-{}", std::process::id()));
+    let probe = dir.join(format!(".calendar-write-test-{}", std::process::id()));
     let ok = fs::OpenOptions::new().write(true).create_new(true).open(&probe).is_ok();
     let _ = fs::remove_file(&probe);
     ok
@@ -194,7 +194,7 @@ impl Provider for Vdir {
         };
         // vdirsyncer uploads the file; `notify` decides whether the server may email guests.
         let text = ical::write_merged(events, raw, tz::system(), notify);
-        let tmp = path.with_file_name(format!(".{}.calinator-tmp", path.file_name().unwrap_or_default().to_string_lossy()));
+        let tmp = path.with_file_name(format!(".{}.calendar-tmp", path.file_name().unwrap_or_default().to_string_lossy()));
         fs::write(&tmp, &text).map_err(|e| local("can't write", &tmp, e))?;
         fs::rename(&tmp, &path).map_err(|e| {
             let _ = fs::remove_file(&tmp);
@@ -230,7 +230,7 @@ mod tests {
     }
 
     fn tmp(name: &str) -> Dir {
-        let d = std::env::temp_dir().join(format!("calinator-vdir-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("calendar-vdir-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         Dir(d)
@@ -293,7 +293,7 @@ mod tests {
         let saved = v.put(&cal, Some(&obj.href), &obj.etag, Some(&obj.raw), &changed, false).unwrap();
         let text = fs::read_to_string(&saved.href).unwrap();
         assert!(text.contains("SUMMARY:Standup (moved)"));
-        assert!(text.contains("X-KEEP-ME:yes"), "properties Calinator does not edit stay");
+        assert!(text.contains("X-KEEP-ME:yes"), "properties Calendar does not edit stay");
         // No temporary files left behind.
         assert_eq!(fs::read_dir(&d.0).unwrap().count(), 1);
 

@@ -4,8 +4,8 @@
 //! `XDG_DATA_HOME=/tmp/cal-demo cargo run --example demo` then run the app
 //! with the same XDG_DATA_HOME.
 
-use calinator::model::{Attendee, Calendar, Event, Partstat, new_id};
-use calinator::store::Store;
+use calendar::model::{Attendee, Calendar, Event, Partstat, new_id};
+use calendar::store::Store;
 use chrono::{Datelike, Duration, NaiveDate, Utc};
 
 fn cal(id: &str, name: &str, color: &str, default: bool) -> Calendar {
@@ -23,8 +23,8 @@ fn cal(id: &str, name: &str, color: &str, default: bool) -> Calendar {
 
 fn main() {
     let store = Store::open_default().expect("store");
-    let zone = calinator::tz::system();
-    let today = calinator::tz::local(Utc::now(), zone).date();
+    let zone = calendar::tz::system();
+    let today = calendar::tz::local(Utc::now(), zone).date();
     let mon = today - Duration::days(today.weekday().num_days_from_monday() as i64);
     for c in [
         cal("personal", "Personal", "#89b4fa", true),
@@ -100,5 +100,5 @@ fn main() {
     for e in &events {
         store.save_event(e).expect("event");
     }
-    println!("Added {} events to {}", events.len(), calinator::store::data_dir().display());
+    println!("Added {} events to {}", events.len(), calendar::store::data_dir().display());
 }

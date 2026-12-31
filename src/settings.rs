@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Stepan Manookian
 // SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
 // SPDX-License-Identifier: GPL-3.0-or-later AND MIT
-//! User settings. They live in `~/.config/calinator/config.toml` (so they can
+//! User settings. They live in `~/.config/calendar/config.toml` (so they can
 //! go in a dotfiles repo) and, as a copy, in the store. The app, CLI and
 //! daemon all read them the same way.
 
@@ -24,7 +24,7 @@ pub struct Settings {
     pub transparent: bool,
     /// Soft shadow under dialogs.
     pub shadow: bool,
-    /// View on start: last (the one open when Calinator closed), day, week,
+    /// View on start: last (the one open when Calendar closed), day, week,
     /// month, agenda. It always opens on today.
     pub start_view: String,
     /// Week starts on Monday (else Sunday).
@@ -56,7 +56,7 @@ pub struct Settings {
     pub agenda_days: i64,
     /// Show desktop notifications for reminders.
     pub notifications: bool,
-    /// Show the next event in the Omarchy bar (`calinator --bar`).
+    /// Show the next event in the Omarchy bar (`calendar --bar`).
     pub show_in_bar: bool,
     /// Calendars (by name) left out of "next": the status line and `--bar`.
     /// They still show in the views. E.g. ["Weather", "Holidays"].
@@ -125,7 +125,7 @@ pub struct Accessibility {
 const KEY: &str = "settings";
 
 const HEADER: &str = "\
-# Calinator settings. Calinator writes this file when you change a setting in
+# Calendar settings. Calendar writes this file when you change a setting in
 # the app (S), and reads it at start. Keep it in your dotfiles if you like.
 #
 # Keys: list only the actions you change, under [keys], e.g.
@@ -134,15 +134,15 @@ const HEADER: &str = "\
 # Actions and their default keys:
 ";
 
-/// `$XDG_CONFIG_HOME/calinator/config.toml`; `CALINATOR_CONFIG` overrides it.
+/// `$XDG_CONFIG_HOME/calendar/config.toml`; `CALENDAR_CONFIG` overrides it.
 pub fn config_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("CALINATOR_CONFIG") {
+    if let Some(p) = crate::legacy::env("CALENDAR_CONFIG") {
         return PathBuf::from(p);
     }
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
-    base.join("calinator/config.toml")
+    base.join("calendar/config.toml")
 }
 
 impl Settings {
@@ -184,7 +184,12 @@ impl Settings {
 
     /// `None` when there is no config file.
     pub fn from_file() -> Option<Result<Self, String>> {
-        let path = config_path();
+        let mut path = config_path();
+        // Until this program writes its own, the old name's file is read.
+        if !path.exists() && crate::legacy::env("CALENDAR_CONFIG").is_none() {
+            let old = path.parent().and_then(std::path::Path::parent).map(|base| base.join(crate::legacy::NAME).join("config.toml"));
+            path = old.filter(|p| p.exists()).unwrap_or(path);
+        }
         let text = std::fs::read_to_string(&path).ok()?;
         Some(Self::from_toml(&text).map_err(|e| format!("{}: {e}", path.display())))
     }
@@ -244,7 +249,7 @@ mod tests {
         let mut s = Settings { clock_24h: true, theme: "nord".into(), ..Default::default() };
         s.keys.insert("right".into(), vec!["l".into(), "right".into(), "f9".into()]);
         let text = s.to_toml();
-        assert!(text.starts_with("# Calinator settings"));
+        assert!(text.starts_with("# Calendar settings"));
         assert_eq!(Settings::from_toml(&text).unwrap(), s);
         // A short hand-written file: everything else stays default.
         let mine = Settings::from_toml("clock_24h = true\n[keys]\nquit = [\"Q\"]\n").unwrap();
