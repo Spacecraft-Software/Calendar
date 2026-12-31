@@ -326,6 +326,7 @@ mod tests {
         KeyEvent::new(code, mods)
     }
 
+    // Verifies: CLD-SRS-006
     #[test]
     fn defaults_and_remap() {
         let k = Keymap::new(&HashMap::new());
@@ -368,6 +369,7 @@ mod tests {
         assert_eq!(Chord::from_event(&ev(KeyCode::Char('_'), KeyModifiers::SHIFT)), Chord::parse("_").unwrap());
     }
 
+    // Verifies: CLD-SRS-006
     #[test]
     fn add_key_keeps_the_others() {
         let mut o = HashMap::new();

@@ -745,6 +745,7 @@ mod tests {
         assert!(CalDav::new("ftp://x", "u", "p").is_err());
     }
 
+    // Verifies: CLD-SRS-040
     #[test]
     fn password_only_goes_to_the_chosen_server() {
         let base = "https://example.com/dav/";

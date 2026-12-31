@@ -32,6 +32,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests (repeating events, time zones and DST, quick add, keys, contrast for every theme)
         run: cargo test --workspace
+      - name: The terminal is restored after a signal
+        run: cargo build -p calendar && python3 tests/terminal_restore.py target/debug/calendar
       - name: Tests in other time zones
         run: |
           TZ=Pacific/Kiritimati cargo test --workspace

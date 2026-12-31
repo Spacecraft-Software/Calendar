@@ -55,6 +55,7 @@ fn error(o: &Output) -> Value {
     serde_json::from_slice::<Value>(&o.stderr).unwrap()["error"].clone()
 }
 
+// Verifies: CLD-SRS-020, CLD-SRS-021, CLD-SRS-022
 #[test]
 fn nothing_is_deleted_by_accident() {
     let home = Home::new("delete");
@@ -81,6 +82,7 @@ fn nothing_is_deleted_by_accident() {
     assert_eq!(home.count(), 0);
 }
 
+// Verifies: CLD-SRS-020, CLD-SRS-024
 #[test]
 fn programs_get_utc_envelopes_and_exit_codes() {
     let home = Home::new("json");
@@ -104,6 +106,7 @@ fn programs_get_utc_envelopes_and_exit_codes() {
     assert!(tools["data"].as_array().unwrap().iter().any(|t| t["name"] == "event_delete" && t["input_schema"].is_object()));
 }
 
+// Verifies: CLD-SRS-023
 #[test]
 fn a_dry_run_writes_nothing() {
     let home = Home::new("dry");
@@ -119,6 +122,7 @@ fn a_dry_run_writes_nothing() {
     }
 }
 
+// Verifies: CLD-SRS-025
 #[test]
 fn a_saved_event_is_not_reported_as_failed() {
     let home = Home::new("fields");
@@ -172,6 +176,7 @@ fn session(home: &Home, flags: &[&str], input: &str) -> String {
     String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr)
 }
 
+// Verifies: CLD-SRS-050
 #[test]
 fn accessible_mode_keeps_dry_run_and_can_ask() {
     let home = Home::new("linear");
@@ -202,6 +207,7 @@ fn mcp(home: &Home, flags: &[&str], name: &str, arguments: Value) -> Value {
     serde_json::from_slice::<Value>(&child.wait_with_output().unwrap().stdout).unwrap()["result"].clone()
 }
 
+// Verifies: CLD-SRS-023
 #[test]
 fn mcp_keeps_previews() {
     let home = Home::new("mcp");
@@ -213,6 +219,7 @@ fn mcp_keeps_previews() {
     assert!(!home.0.join("cal.db").exists());
 }
 
+// Verifies: CLD-SRS-023
 #[test]
 fn previews_leave_no_files_behind() {
     let home = Home::new("nofiles");
@@ -232,6 +239,7 @@ fn previews_leave_no_files_behind() {
     assert!(error(&o)["message"].as_str().unwrap().contains("--bar"), "{o:?}");
 }
 
+// Verifies: CLD-SRS-028
 #[test]
 fn csv_carries_no_escape_codes() {
     let home = Home::new("csv");
@@ -245,6 +253,7 @@ fn csv_carries_no_escape_codes() {
     assert!(!out.chars().any(|c| c.is_control() && c != '\n'), "{out:?}");
 }
 
+// Verifies: CLD-SRS-043
 #[test]
 fn the_calendar_from_the_old_name_is_taken_over() {
     let home = Home::new("oldname");
@@ -278,6 +287,7 @@ fn the_calendar_from_the_old_name_is_taken_over() {
     assert_eq!(std::fs::read(&old_db).unwrap(), before, "the old file was changed");
 }
 
+// Verifies: CLD-SRS-043
 #[test]
 fn the_first_runs_can_start_together() {
     let home = Home::new("together");
@@ -313,6 +323,7 @@ fn the_first_runs_can_start_together() {
     assert_eq!(std::fs::read_to_string(home.0.join("conf/calendar/config.toml")).unwrap(), "clock_24h = true\n");
 }
 
+// Verifies: CLD-SRS-043
 #[test]
 fn a_failed_copy_stops_and_leaves_the_old_calendar_alone() {
     let home = Home::new("nocopy");

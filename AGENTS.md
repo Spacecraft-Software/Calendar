@@ -45,6 +45,10 @@ Terminal calendar with two-way sync, in Rust. This is the Spacecraft Software ha
 
 `X.Y.Z+spacecraft.N`. `X.Y.Z` is the upstream version this fork started from, and it does not change. For each release of this edition, raise `N` by one. Change it in `Cargo.toml`, `packaging/guix.scm`, `packaging/PKGBUILD`, `doc/calendar.texi` and `CHANGELOG.md`. The tag is `vX.Y.Z+spacecraft.N`.
 
+## Requirements
+
+The requirements are in `doc/requirements.texi`, prefix `CLD`. When you change behavior, change the requirement. Put `// Verifies: CLD-SRS-NNN` above the test that shows it. Never reuse an identifier: mark a dropped requirement `withdrawn`.
+
 ## Invariants
 
 - Do not write a color value by hand. Read Steelbore colors from `crates/themes/assets/steelbore.toml`. To update that file, copy the canonical one.

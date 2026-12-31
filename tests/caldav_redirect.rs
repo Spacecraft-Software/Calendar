@@ -25,6 +25,7 @@ fn serve(l: TcpListener, reply: String, seen: mpsc::Sender<String>) {
     });
 }
 
+// Verifies: CLD-SRS-040
 #[test]
 fn a_redirect_to_another_server_gets_no_password() {
     // The "other" server records anything that reaches it.
@@ -48,6 +49,7 @@ fn a_redirect_to_another_server_gets_no_password() {
     assert!(other_rx.recv_timeout(Duration::from_millis(500)).is_err(), "a request reached the other server");
 }
 
+// Verifies: CLD-SRS-040
 #[test]
 fn an_address_in_a_reply_pointing_elsewhere_gets_no_password() {
     let other = TcpListener::bind("127.0.0.1:0").unwrap();

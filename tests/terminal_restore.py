@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Start the app on a pseudo-terminal, signal it, and check it gave the terminal back.
 
+Verifies: CLD-SRS-030
+
 Usage: python3 tests/terminal_restore.py path/to/calendar
 """
 

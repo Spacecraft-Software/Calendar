@@ -275,6 +275,7 @@ mod tests {
         assert!(matches!(Vdir::new(d.0.join("missing")).calendars(), Err(Error::Local(_))));
     }
 
+    // Verifies: CLD-SRS-012
     #[test]
     fn pulls_writes_and_keeps_unknown_properties() {
         let d = tmp("rw");

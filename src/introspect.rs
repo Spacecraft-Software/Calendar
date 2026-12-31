@@ -273,6 +273,7 @@ pub fn serve(db: Option<&Path>, dry_run: bool) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
+    // Verifies: CLD-SRS-027
     #[test]
     fn every_command_has_a_schema_and_secrets_stay_off_mcp() {
         let names: Vec<String> = tools().into_iter().map(|t| t.1).collect();
@@ -284,6 +285,7 @@ mod tests {
         assert!(listed.contains("\"event_delete\"") && !listed.contains("caldav"));
     }
 
+    // Verifies: CLD-SRS-026
     #[test]
     fn a_tool_argument_cannot_become_a_flag() {
         let args = json!({"text": ["--yes", "lunch"], "calendar": "--db=/x"});

@@ -39,6 +39,8 @@ Copyright @copyright{} 2026 Mohamed Hammad.  License: CC-BY-SA-4.0.
 * Accessibility::       Line-by-line mode for screen readers.
 * Terminal features::   Protocols Calendar uses.
 * Files::               Where data and settings live.
+* Needs::               Why the program exists.
+* Requirements::        What the program shall do.
 @end menu
 
 @node The app
@@ -158,5 +160,7 @@ Settings and keys.
 @end table
 
 Report security problems as @file{SECURITY.md} describes.
+
+@include requirements.texi
 
 @bye

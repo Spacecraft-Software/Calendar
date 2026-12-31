@@ -135,6 +135,7 @@ mod tests {
         move |n| pairs.iter().find(|p| p.0 == n).map(|p| p.1.to_string())
     }
 
+    // Verifies: CLD-SRS-029
     #[test]
     fn agents_are_found_by_presence() {
         assert!(agent_env(env(&[("AI_AGENT", "claude-code_2-1_agent")])));
@@ -144,6 +145,7 @@ mod tests {
         assert!(!agent_env(env(&[("CLAUDECODE", "1")])));
     }
 
+    // Verifies: CLD-SRS-029
     #[test]
     fn gates_and_overrides() {
         let p = Protocol::Keyboard;

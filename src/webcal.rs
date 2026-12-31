@@ -126,6 +126,7 @@ pub fn refresh_all(store: &mut Store, zone: Tz) -> Vec<String> {
 mod tests {
     use super::*;
 
+    // Verifies: CLD-SRS-007
     #[test]
     fn import_goes_to_the_default_calendar_once() {
         let mut store = Store::open_in_memory().unwrap();

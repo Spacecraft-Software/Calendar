@@ -352,6 +352,7 @@ pub fn command(dry_run: bool) -> Result<Done, Fail> {
 mod tests {
     use super::*;
 
+    // Verifies: CLD-SRS-062
     #[test]
     fn updates_come_from_this_edition() {
         for url in [API, INSTALL_CMD] {
@@ -359,6 +360,7 @@ mod tests {
         }
     }
 
+    // Verifies: CLD-SRS-061
     #[test]
     fn edition_releases_are_ordered() {
         assert!(newer("0.2.12+spacecraft.1", "0.2.12"));
@@ -369,6 +371,7 @@ mod tests {
         assert!(newer(current(), "0.2.12"), "this build sorts after upstream's");
     }
 
+    // Verifies: CLD-SRS-061
     #[test]
     fn versions_compare_as_numbers() {
         assert!(newer("0.1.10", "0.1.9"));
@@ -379,6 +382,7 @@ mod tests {
         assert!(!newer("0.2.0-beta", "0.1.1"));
     }
 
+    // Verifies: CLD-SRS-060
     #[test]
     fn release_needs_both_files() {
         let v = serde_json::json!({
@@ -396,6 +400,7 @@ mod tests {
         assert!(parse_release(&no_sum).is_err());
     }
 
+    // Verifies: CLD-SRS-060
     #[test]
     fn damaged_download_is_refused() {
         // The published SHA-256 of "abc" (FIPS 180-2), not one computed here.
@@ -406,6 +411,7 @@ mod tests {
         assert!(!checksum_ok(data, ""));
     }
 
+    // Verifies: CLD-SRS-063
     #[test]
     fn download_folder_is_private_and_fresh() {
         use std::os::unix::fs::PermissionsExt;

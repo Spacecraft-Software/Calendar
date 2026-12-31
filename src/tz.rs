@@ -70,6 +70,7 @@ mod tests {
         NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap()
     }
 
+    // Verifies: CLD-SRS-001
     #[test]
     fn gap_moves_forward_and_overlap_takes_first() {
         let ny: Tz = "America/New_York".parse().unwrap();
@@ -77,6 +78,7 @@ mod tests {
         assert_eq!(resolve(dt("2026-11-01 01:30"), ny).to_rfc3339(), "2026-11-01T05:30:00+00:00");
     }
 
+    // Verifies: CLD-SRS-001
     #[test]
     fn dst_days_have_odd_lengths() {
         let ny: Tz = "America/New_York".parse().unwrap();

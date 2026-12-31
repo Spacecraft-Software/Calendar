@@ -170,6 +170,7 @@ mod tests {
         Settings { timezone: "UTC".into(), ..Default::default() }
     }
 
+    // Verifies: CLD-SRS-008
     #[test]
     fn fires_after_its_moment_and_only_while_the_event_has_not_ended() {
         let e = ev("2026-11-02 09:30", vec![10]);
@@ -180,6 +181,7 @@ mod tests {
         assert!(due(&[e], &[], &settings(), at("2026-11-02 10:00")).is_empty());
     }
 
+    // Verifies: CLD-SRS-008
     #[test]
     fn each_reminder_fires_once_across_processes() {
         let s = Store::open_in_memory().unwrap();

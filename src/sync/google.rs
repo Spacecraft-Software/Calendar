@@ -1195,6 +1195,7 @@ mod tests {
         assert_eq!(d.changes, vec![Change::Deleted("abc".into())]);
     }
 
+    // Verifies: CLD-SRS-041
     #[test]
     fn video_link_must_be_https() {
         let call = |uri: &str| {
@@ -1254,6 +1255,7 @@ mod tests {
      "conferenceData": {"entryPoints": [{"entryPointType": "video", "uri": "https://meet.google.com/aaa"}]}
     }"#;
 
+    // Verifies: CLD-SRS-012
     #[test]
     fn writing_keeps_unknown_fields_from_raw() {
         let raw = json(RAW_EVENT);
@@ -1367,6 +1369,7 @@ mod tests {
         assert_eq!((unchanged.start, unchanged.end, unchanged.rrule), (dt("2026-11-17 09:00"), dt("2026-11-17 09:30"), None));
     }
 
+    // Verifies: CLD-SRS-014
     #[test]
     fn guests_are_emailed_only_when_asked() {
         assert_eq!(send_updates(true), "all");
