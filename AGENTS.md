@@ -46,5 +46,5 @@ Terminal calendar with two-way sync, in Rust. This is the Spacecraft Software ha
 ## Project posture
 
 - Posture: Personal / Hobby.
-- Assurance category (Standard §19): B, confirmed by the maintainer on 2026-12-31. No subsystem is raised. A raise of credentials and the updater to A is proposed and not confirmed.
+- Assurance category (Standard §19): B (2026-12-31). Raised to A: credential handling (`src/accounts.rs`, `src/oauth.rs`) and program installation (`src/update.rs`, `install.sh`). Sync stays B, because it keeps the version that a conflict replaces.
 - Local-time data: event times keep their own time zone (Standard §14.2.1). Machine output also gives UTC.

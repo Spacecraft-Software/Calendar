@@ -51,7 +51,9 @@ jobs:
     # After build: the draft exists, so this adds its file and publishes. If no
     # Mac runner comes, rerun this job; until then the release stays a draft.
     needs: build
-    runs-on: macos-latest
+    # An Intel runner builds both halves. GitHub gave this repository no Apple
+    # silicon runner, so that half is built but not tested.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
