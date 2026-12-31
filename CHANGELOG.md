@@ -2,7 +2,7 @@
 
 The section for a version is its release note on GitHub, and what Calinator shows when you press `U`.
 
-## Unreleased
+## v0.2.12+spacecraft.1
 
 - **Spacecraft Software edition:** a hard fork of Calinator 0.2.12, under GPL-3.0-or-later with upstream's MIT code.
 - **Command line:** noun and verb commands, JSON with a fixed envelope, `schema`, `describe` and `mcp`. Unknown flags now fail. Changing a repeating event needs `--scope`, and a delete outside a terminal needs `--yes`.

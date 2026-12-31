@@ -3,7 +3,7 @@
 @c SPDX-License-Identifier: CC-BY-SA-4.0
 @setfilename calinator.info
 @documentencoding UTF-8
-@settitle Calinator Manual 0.2.12
+@settitle Calinator Manual 0.2.12+spacecraft.1
 
 @dircategory Applications
 @direntry
@@ -11,7 +11,7 @@
 @end direntry
 
 @copying
-This manual is for Calinator 0.2.12, the Spacecraft Software edition.
+This manual is for Calinator 0.2.12+spacecraft.1, the Spacecraft Software edition.
 
 Copyright @copyright{} 2026 Mohamed Hammad.  License: CC-BY-SA-4.0.
 @end copying

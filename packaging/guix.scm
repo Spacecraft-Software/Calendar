@@ -18,7 +18,7 @@
 
 (package
   (name "calinator")
-  (version "0.2.12")
+  (version "0.2.12+spacecraft.1")
   (source (local-file %root "calinator-source"
                       #:recursive? #t
                       #:select? (git-predicate %root)))

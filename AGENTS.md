@@ -27,6 +27,10 @@ Terminal calendar with two-way sync, in Rust. This is the Spacecraft Software ha
 | `src/sync/` | CalDAV, Google, Outlook and vdir sync |
 | `crates/themes/` | Themes. `assets/steelbore.toml` is a copy of the canonical palette file |
 
+## Versions
+
+`X.Y.Z+spacecraft.N`. `X.Y.Z` is the upstream version this fork started from, and it does not change. For each release of this edition, raise `N` by one. Change it in `Cargo.toml`, `packaging/guix.scm`, `packaging/PKGBUILD`, `doc/calinator.texi` and `CHANGELOG.md`. The tag is `vX.Y.Z+spacecraft.N`.
+
 ## Invariants
 
 - Do not write a color value by hand. Read Steelbore colors from `crates/themes/assets/steelbore.toml`. To update that file, copy the canonical one.

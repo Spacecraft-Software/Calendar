@@ -118,13 +118,19 @@ fn plain_notes(body: &str) -> Vec<String> {
     out
 }
 
-/// True when `latest` is a newer stable version than `cur` ("0.1.10" > "0.1.9").
+/// True when `latest` is a newer stable version than `cur` ("0.1.10" > "0.1.9",
+/// "0.2.12+spacecraft.2" > "0.2.12+spacecraft.1" > "0.2.12").
 pub fn newer(latest: &str, cur: &str) -> bool {
-    let parse = |v: &str| -> Option<Vec<u64>> {
+    // The numbers, then the edition release after `+spacecraft.` (0 without one).
+    let parse = |v: &str| -> Option<(Vec<u64>, u64)> {
         if v.contains('-') {
             return None; // pre-release: never offered
         }
-        v.split('.').map(|p| p.parse().ok()).collect()
+        let (numbers, edition) = match v.split_once('+') {
+            Some((numbers, edition)) => (numbers, edition.strip_prefix("spacecraft.")?.parse().ok()?),
+            None => (v, 0),
+        };
+        Some((numbers.split('.').map(|p| p.parse().ok()).collect::<Option<_>>()?, edition))
     };
     match (parse(latest), parse(cur.split('-').next().unwrap_or(cur))) {
         (Some(a), Some(b)) => a > b,
@@ -351,6 +357,16 @@ mod tests {
         for url in [API, INSTALL_CMD] {
             assert!(url.contains("Spacecraft-Software/calinator"), "{url}");
         }
+    }
+
+    #[test]
+    fn edition_releases_are_ordered() {
+        assert!(newer("0.2.12+spacecraft.1", "0.2.12"));
+        assert!(newer("0.2.12+spacecraft.10", "0.2.12+spacecraft.9"));
+        assert!(!newer("0.2.12+spacecraft.1", "0.2.12+spacecraft.1"));
+        assert!(!newer("0.2.12", "0.2.12+spacecraft.1"));
+        assert!(!newer("0.2.12+other.2", "0.2.12+spacecraft.1"));
+        assert!(newer(current(), "0.2.12"), "this build sorts after upstream's");
     }
 
     #[test]

@@ -4,7 +4,7 @@
 
 [package]
 name = "calinator"
-version = "0.2.12"
+version = "0.2.12+spacecraft.1"
 edition = "2024"
 license = "GPL-3.0-or-later AND MIT"
 repository = "https://github.com/Spacecraft-Software/calinator"
