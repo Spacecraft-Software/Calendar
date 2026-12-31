@@ -1,19 +1,19 @@
-# Calinator
+# Calendar
 
-Terminal calendar with two-way sync, in Rust. This is the Spacecraft Software hard fork of smanookian/calinator at v0.2.12. Do not merge from upstream. Do not open issues or pull requests upstream.
+Terminal calendar with two-way sync, in Rust. This is the Spacecraft Software hard fork of smanookian/calinator at v0.2.12. Do not merge from upstream. Do not open issues or pull requests upstream. The project was named Calinator until 2026-12-31; to rename it again, follow `RENAMING.md`.
 
 ## Commands
 
 | Task | Command |
 |------|---------|
-| Build | `cargo build --locked -p calinator` |
+| Build | `cargo build --locked -p calendar` |
 | Test | `cargo test --locked --workspace` |
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Format | `cargo fmt --all` |
 | Licenses | `reuse lint` |
 | Dependencies | `cargo audit` |
-| Restore check | `python3 tests/terminal_restore.py target/debug/calinator` |
-| Manual | `makeinfo doc/calinator.texi -o /tmp/calinator.info` |
+| Restore check | `python3 tests/terminal_restore.py target/debug/calendar` |
+| Manual | `makeinfo doc/calendar.texi -o /tmp/calendar.info` |
 
 ## Layout
 
@@ -27,9 +27,23 @@ Terminal calendar with two-way sync, in Rust. This is the Spacecraft Software ha
 | `src/sync/` | CalDAV, Google, Outlook and vdir sync |
 | `crates/themes/` | Themes. `assets/steelbore.toml` is a copy of the canonical palette file |
 
+## Weekly upstream and security check
+
+**Do this once a week.** At the start of a session, compare today with the date in the table below. If seven days or more have passed, tell the maintainer and run the check before other work.
+
+1. Upstream changes: `git fetch --no-tags https://github.com/smanookian/calinator.git main`, then `git log --oneline <commit in the table>..FETCH_HEAD`.
+2. Upstream releases and advisories: `gh release list -R smanookian/calinator` and `gh api repos/smanookian/calinator/security-advisories`.
+3. Our dependencies: `cargo audit`, and the Audit workflow and Dependabot pull requests of this repository.
+4. Report what you found. Port a security fix by hand, in a pull request. Do not merge upstream.
+5. Update the table in the same pull request.
+
+| Last check | Upstream commit seen | Result |
+|---|---|---|
+| 2026-12-31 | `bceeb00` (v0.2.12) | No new commits or advisories. `cargo audit`: no vulnerabilities, 5 unmaintained crates |
+
 ## Versions
 
-`X.Y.Z+spacecraft.N`. `X.Y.Z` is the upstream version this fork started from, and it does not change. For each release of this edition, raise `N` by one. Change it in `Cargo.toml`, `packaging/guix.scm`, `packaging/PKGBUILD`, `doc/calinator.texi` and `CHANGELOG.md`. The tag is `vX.Y.Z+spacecraft.N`.
+`X.Y.Z+spacecraft.N`. `X.Y.Z` is the upstream version this fork started from, and it does not change. For each release of this edition, raise `N` by one. Change it in `Cargo.toml`, `packaging/guix.scm`, `packaging/PKGBUILD`, `doc/calendar.texi` and `CHANGELOG.md`. The tag is `vX.Y.Z+spacecraft.N`.
 
 ## Invariants
 
@@ -37,7 +51,7 @@ Terminal calendar with two-way sync, in Rust. This is the Spacecraft Software ha
 - Make every theme pass the contrast tests.
 - Require `--scope` for a change to a repeating event.
 - Keep `--dry-run` free of writes.
-- Keep the output of `calinator bar` in the Waybar format.
+- Keep the output of `calendar bar` in the Waybar format.
 - Remove control characters from calendar text before you print it (`output::plain`).
 - Do not send escape sequences to a pipe or under an agent (`protocols::enabled`).
 - Keep the upstream MIT notice in `LICENSES/MIT.txt` unchanged.

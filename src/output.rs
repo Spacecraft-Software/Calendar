@@ -10,7 +10,7 @@ use chrono::{SecondsFormat, Utc};
 use serde_json::{Map, Value, json};
 
 pub const MAINTAINER: &str = "Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>";
-pub const WEBSITE: &str = "https://github.com/Spacecraft-Software/calinator";
+pub const WEBSITE: &str = "https://github.com/Spacecraft-Software/Calendar";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
@@ -94,7 +94,7 @@ impl std::fmt::Display for Fail {
 
 impl<E: std::fmt::Display> From<Text<E>> for Fail {
     fn from(e: Text<E>) -> Self {
-        Fail::new(Code::General, e.0.to_string(), "calinator doctor --json")
+        Fail::new(Code::General, e.0.to_string(), "calendar doctor --json")
     }
 }
 
@@ -145,7 +145,7 @@ pub fn select(data: &mut Value, fields: &[String]) -> Result<(), Fail> {
 fn envelope(command: &str, data: &Value) -> Value {
     json!({
         "metadata": {
-            "tool": "calinator",
+            "tool": "calendar",
             "version": env!("CARGO_PKG_VERSION"),
             "command": command,
             "timestamp": utc(Utc::now()),
@@ -283,7 +283,7 @@ mod tests {
     #[test]
     fn envelope_drops_nulls_and_formats_agree() {
         let done = || Done::new(json!([{"id": "a", "title": "=x, \"y\"", "location": null}]), "text");
-        let v: Value = serde_json::from_str(&render(Format::Json, "calinator event list", done(), false, false)).unwrap();
+        let v: Value = serde_json::from_str(&render(Format::Json, "calendar event list", done(), false, false)).unwrap();
         assert_eq!(v["data"], json!([{"id": "a", "title": "=x, \"y\""}]));
         assert!(v["metadata"]["timestamp"].as_str().unwrap().ends_with('Z'));
         assert_eq!(render(Format::Csv, "c", done(), false, false), "id,title\na,\"'=x, \"\"y\"\"\"\n");

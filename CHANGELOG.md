@@ -7,6 +7,7 @@ The section for a version is its release note on GitHub, and what Calinator show
 - **Spacecraft Software edition:** a hard fork of Calinator 0.2.12, under GPL-3.0-or-later with upstream's MIT code.
 - **Command line:** noun and verb commands, JSON with a fixed envelope, `schema`, `describe` and `mcp`. Unknown flags now fail. Changing a repeating event needs `--scope`, and a delete outside a terminal needs `--yes`.
 - **Themes:** the Steelbore palettes. New setups follow the system theme.
+- **New name:** Calinator is now Calendar, and the command is `calendar`. Your calendar, settings and sign-ins are copied over the first time; the old files stay.
 - **Accessible mode:** `--accessible` reads and answers line by line.
 - **Fixed:** the terminal is restored when the app is stopped by a signal.
 

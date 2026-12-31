@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Which terminal protocols Calinator speaks, and when. Nothing is sent to a
+//! Which terminal protocols Calendar speaks, and when. Nothing is sent to a
 //! pipe, to an agent, to CI or to a dumb terminal; a user override beats all
 //! of that except the pipe rule.
 

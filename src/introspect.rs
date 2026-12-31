@@ -134,7 +134,7 @@ pub fn describe() -> Done {
         })
         .collect();
     let data = json!({
-        "tool": "calinator",
+        "tool": "calendar",
         "version": env!("CARGO_PKG_VERSION"),
         "maintainer": MAINTAINER,
         "website": WEBSITE,
@@ -153,7 +153,7 @@ fn argv(command: &str, args: &Map<String, Value>) -> Result<Vec<String>, Fail> {
     let tree = cli::tree();
     let mut node = &tree;
     for word in command.split(' ') {
-        node = node.find_subcommand(word).ok_or_else(|| Fail::usage("no such tool", "calinator describe"))?;
+        node = node.find_subcommand(word).ok_or_else(|| Fail::usage("no such tool", "calendar describe"))?;
     }
     let mut flags: Vec<String> = command.split(' ').map(String::from).collect();
     let mut positional = Vec::new();
@@ -161,7 +161,7 @@ fn argv(command: &str, args: &Map<String, Value>) -> Result<Vec<String>, Fail> {
     for (key, value) in args {
         // A flag that is not a boolean is refused: dropping `"true"` would run
         // for real what was meant as a preview.
-        let not_boolean = || Fail::usage(format!("“{key}” is true or false"), "calinator schema --json");
+        let not_boolean = || Fail::usage(format!("“{key}” is true or false"), "calendar schema --json");
         if key == "dry_run" || key == "yes" {
             if value.as_bool().ok_or_else(not_boolean)? {
                 flags.push(format!("--{}", key.replace('_', "-")));
@@ -171,7 +171,7 @@ fn argv(command: &str, args: &Map<String, Value>) -> Result<Vec<String>, Fail> {
         let a = node
             .get_arguments()
             .find(|a| a.get_id() == key.as_str())
-            .ok_or_else(|| Fail::usage(format!("{command} has no argument “{key}”"), "calinator schema --json"))?;
+            .ok_or_else(|| Fail::usage(format!("{command} has no argument “{key}”"), "calendar schema --json"))?;
         let values: Vec<String> = match value {
             Value::Array(list) if many(a) => list.iter().map(text).collect(),
             v => vec![text(v)],
@@ -200,7 +200,7 @@ fn argv(command: &str, args: &Map<String, Value>) -> Result<Vec<String>, Fail> {
 fn call(db: Option<&Path>, dry_run: bool, params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or_default();
     let found = tools().into_iter().find(|t| t.0 == name && !NOT_MCP.contains(&t.1.as_str()));
-    let result = found.ok_or_else(|| Fail::usage(format!("no tool {name}"), "calinator describe")).and_then(|t| {
+    let result = found.ok_or_else(|| Fail::usage(format!("no tool {name}"), "calendar describe")).and_then(|t| {
         let line = argv(&t.1, params["arguments"].as_object().unwrap_or(&Map::new()))?;
         let exe = std::env::current_exe().map_err(|e| Fail::usage(e.to_string(), ""))?;
         let mut p = Process::new(exe);
@@ -231,7 +231,7 @@ fn answer(db: Option<&Path>, dry_run: bool, request: &Value) -> Option<Value> {
         "initialize" => Ok(json!({
             "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "calinator", "version": env!("CARGO_PKG_VERSION")},
+            "serverInfo": {"name": "calendar", "version": env!("CARGO_PKG_VERSION")},
         })),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({"tools": tools()

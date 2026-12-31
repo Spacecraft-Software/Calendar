@@ -3,11 +3,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 
 [package]
-name = "calinator"
+name = "calendar"
 version = "0.2.12+spacecraft.1"
 edition = "2024"
 license = "GPL-3.0-or-later AND MIT"
-repository = "https://github.com/Spacecraft-Software/calinator"
+repository = "https://github.com/Spacecraft-Software/Calendar"
 description = "A modern terminal calendar"
 
 [dependencies]

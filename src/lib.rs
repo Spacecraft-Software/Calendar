@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Stepan Manookian
 // SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
 // SPDX-License-Identifier: GPL-3.0-or-later AND MIT
-//! Calinator: a terminal calendar.
+//! Calendar: a terminal calendar.
 
 pub mod accounts;
 pub mod app;
@@ -13,6 +13,7 @@ pub mod fmt;
 pub mod ical;
 pub mod introspect;
 pub mod keys;
+pub mod legacy;
 pub mod linear;
 pub mod model;
 pub mod notify;

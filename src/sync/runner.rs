@@ -68,7 +68,7 @@ pub fn sync_all(db: &Path, only: Option<&str>) -> Result<Outcome, String> {
 pub fn set_addresses(db: &Path, account: &str, addresses: &[String]) -> Result<(), String> {
     let lock = File::create(lock_path(db)).map_err(|e| format!("lock file: {e}"))?;
     if lock.try_lock().is_err() {
-        return Err("another Calinator is syncing right now. Try again in a moment".into());
+        return Err("another Calendar is syncing right now. Try again in a moment".into());
     }
     let mut store = Store::open(db).map_err(|e| format!("database: {e}"))?;
     store.set_addresses(account, addresses).map_err(|e| format!("database: {e}"))
@@ -91,7 +91,7 @@ pub fn provider_for(a: &Account) -> Result<Box<dyn Provider>, String> {
                 Box::new(Outlook::new(OAuthTokens::new(oauth::microsoft_app(), a.id.clone(), None), email))
             })
         }
-        // No secret: vdirsyncer signs in to the server, Calinator only reads the folder.
+        // No secret: vdirsyncer signs in to the server, Calendar only reads the folder.
         Kind::Vdir => Ok(Box::new(Vdir::new(&a.url).with_addresses(a.addresses.clone()))),
     }
 }

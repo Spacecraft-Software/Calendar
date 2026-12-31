@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 //! Tricky repeating events, time zones and DST, and the three edit scopes.
 
-use calinator::edit::{self, Scope, Target};
-use calinator::model::{Event, Occurrence, Status};
-use calinator::recur::expand;
-use calinator::store::Store;
+use calendar::edit::{self, Scope, Target};
+use calendar::model::{Event, Occurrence, Status};
+use calendar::recur::expand;
+use calendar::store::Store;
 use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use chrono_tz::Tz;
 

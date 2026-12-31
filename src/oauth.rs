@@ -10,7 +10,7 @@
 //! ```no_run
 //! # use std::sync::{Arc, atomic::AtomicBool};
 //! # use std::time::Duration;
-//! use calinator::oauth;
+//! use calendar::oauth;
 //! let app = oauth::google_app();
 //! let pending = oauth::begin(&app).unwrap();            // binds the listener, makes the URL
 //! oauth::open_browser(pending.url());                   // also show the URL in case no browser opens
@@ -53,7 +53,7 @@ const GOOGLE_SCOPES: [&str; 4] = [
     "email",
 ];
 
-/// One OAuth service, as registered for Calinator.
+/// One OAuth service, as registered for Calendar.
 #[derive(Debug, Clone)]
 pub struct OAuthApp {
     /// Shown to the user, e.g. "Google".
@@ -70,7 +70,7 @@ pub struct OAuthApp {
     pub redirect_host: &'static str,
 }
 
-/// Calinator's own Google client (a "Desktop app" client in Google Cloud).
+/// Calendar's own Google client (a "Desktop app" client in Google Cloud).
 /// Google's docs for installed apps: the client ID and secret are embedded in
 /// the app, and "the client secret is obviously not treated as a secret" —
 /// PKCE protects the sign-in. Built in, so every build (from source, Nix, AUR)
@@ -86,12 +86,12 @@ fn google_secret() -> String {
     String::from_utf8_lossy(&bytes).chars().rev().collect()
 }
 
-/// Google Calendar. `CALINATOR_GOOGLE_CLIENT_ID` / `_SECRET` in the environment
+/// Google Calendar. `CALENDAR_GOOGLE_CLIENT_ID` / `_SECRET` in the environment
 /// replace the built-in client (for your own Google Cloud project).
 pub fn google_app() -> OAuthApp {
-    let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-    let (client_id, client_secret) = match env("CALINATOR_GOOGLE_CLIENT_ID") {
-        Some(id) => (id, env("CALINATOR_GOOGLE_CLIENT_SECRET")),
+    let env = |name: &str| crate::legacy::env(name).and_then(|v| v.into_string().ok());
+    let (client_id, client_secret) = match env("CALENDAR_GOOGLE_CLIENT_ID") {
+        Some(id) => (id, env("CALENDAR_GOOGLE_CLIENT_SECRET")),
         None => (GOOGLE_CLIENT_ID.to_string(), Some(google_secret())),
     };
     OAuthApp {
@@ -107,15 +107,15 @@ pub fn google_app() -> OAuthApp {
     }
 }
 
-/// Calinator's Microsoft app (Entra app registration "Calinator", tenant
+/// Upstream's Microsoft app (Entra app registration "Calinator", tenant
 /// Manookian LLC): a public client, so there is no secret; PKCE protects the
 /// sign-in. Any work, school or personal Microsoft account can sign in.
 const MICROSOFT_CLIENT_ID: &str = "b74f95f4-9dd6-4398-b0e6-bc595cbdd34b";
 
-/// Outlook / Microsoft 365 through Microsoft Graph. `CALINATOR_MICROSOFT_CLIENT_ID`
+/// Outlook / Microsoft 365 through Microsoft Graph. `CALENDAR_MICROSOFT_CLIENT_ID`
 /// replaces the built-in app (for your own app registration).
 pub fn microsoft_app() -> OAuthApp {
-    let client_id = std::env::var("CALINATOR_MICROSOFT_CLIENT_ID").ok().filter(|v| !v.is_empty());
+    let client_id = crate::legacy::env("CALENDAR_MICROSOFT_CLIENT_ID").and_then(|v| v.into_string().ok());
     OAuthApp {
         name: "Microsoft",
         auth_url: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
@@ -233,7 +233,7 @@ impl Pending {
             };
             let result = redirect_code(query, &self.state);
             let message = match &result {
-                Ok(_) => "You can close this tab and go back to Calinator.",
+                Ok(_) => "You can close this tab and go back to Calendar.",
                 Err(e) => e.as_str(),
             };
             respond(&mut stream, "200 OK", message);
@@ -311,7 +311,7 @@ fn read_request_target(stream: &mut TcpStream) -> Option<String> {
 /// Answers the browser with a tiny page.
 fn respond(stream: &mut TcpStream, status: &str, message: &str) {
     let body = format!(
-        "<!doctype html><meta charset=\"utf-8\"><title>Calinator</title>\
+        "<!doctype html><meta charset=\"utf-8\"><title>Calendar</title>\
          <p style=\"font: 1.2em sans-serif; margin: 3em\">{}</p>",
         escape_html(message)
     );

@@ -49,7 +49,7 @@ fn section<'a>(path: &[&str]) -> Option<&'a Table> {
     path.iter().try_fold(&*FILE, |t, k| t.get(*k).and_then(toml::Value::as_table))
 }
 
-/// Every Steelbore slug Calinator registers: the required set, then the light
+/// Every Steelbore slug Calendar registers: the required set, then the light
 /// and color-vision-deficiency ones (§11.6.1).
 pub fn slugs() -> Vec<String> {
     let Some(meta) = section(&["meta"]) else { return Vec::new() };

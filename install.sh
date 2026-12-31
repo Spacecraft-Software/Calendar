@@ -2,23 +2,23 @@
 # SPDX-FileCopyrightText: 2026 Stepan Manookian
 # SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
 # SPDX-License-Identifier: GPL-3.0-or-later AND MIT
-# Install Calinator for the current user (no sudo).
+# Install Calendar for the current user (no sudo).
 #
-#   curl -fsSL https://raw.githubusercontent.com/Spacecraft-Software/calinator/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Spacecraft-Software/Calendar/main/install.sh | sh
 #
 # Run from a source checkout to build and install that instead.
 # INSTALL_DIR changes where the binary goes (default ~/.local/bin).
 set -eu
 
-REPO="Spacecraft-Software/calinator"
-ASSET="calinator-x86_64-linux.tar.gz"
+REPO="Spacecraft-Software/Calendar"
+ASSET="calendar-x86_64-linux.tar.gz"
 BIN_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 SHARE="${XDG_DATA_HOME:-$HOME/.local/share}"
 APP_DIR="$SHARE/applications"
 ICON_DIR="$SHARE/icons/hicolor/scalable/apps"
 
 say() { printf '%s\n' "$*"; }
-fail() { say "calinator install: $*" >&2; exit 1; }
+fail() { say "calendar install: $*" >&2; exit 1; }
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -29,20 +29,20 @@ HERE=""
 case "$0" in
   *install.sh) HERE=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || HERE="" ;;
 esac
-if [ -n "$HERE" ] && [ -f "$HERE/Cargo.toml" ] && grep -q '^name = "calinator"' "$HERE/Cargo.toml"; then
+if [ -n "$HERE" ] && [ -f "$HERE/Cargo.toml" ] && grep -q '^name = "calendar"' "$HERE/Cargo.toml"; then
   say "Building from source in $HERE"
   command -v cargo >/dev/null || fail "cargo is needed to build from source"
-  (cd "$HERE" && cargo build --release --locked -p calinator)
-  cp "$HERE/target/release/calinator" "$TMP/calinator"
-  DESKTOP="$HERE/packaging/calinator.desktop"
-  ICON="$HERE/docs/logo/calinator.svg"
+  (cd "$HERE" && cargo build --release --locked -p calendar)
+  cp "$HERE/target/release/calendar" "$TMP/calendar"
+  DESKTOP="$HERE/packaging/calendar.desktop"
+  ICON="$HERE/docs/logo/calendar.svg"
 else
   # Release builds: Linux x86_64 and macOS (one file for Apple silicon and Intel).
   case "$(uname -s)-$(uname -m)" in
     Linux-x86_64) ;;
-    Darwin-*) ASSET="calinator-universal-macos.tar.gz" ;;
+    Darwin-*) ASSET="calendar-universal-macos.tar.gz" ;;
     *) fail "release builds are Linux x86_64 and macOS only; build from a source checkout instead:
-  git clone https://github.com/$REPO && cd calinator && ./install.sh" ;;
+  git clone https://github.com/$REPO calendar && cd calendar && ./install.sh" ;;
   esac
   URL="https://github.com/$REPO/releases/latest/download/$ASSET"
   say "Downloading $URL"
@@ -53,31 +53,31 @@ else
   else got=$(shasum -a 256 "$TMP/c.tar.gz" | cut -d' ' -f1); fi
   if [ -z "$want" ] || [ "$want" != "$got" ]; then fail "the download is damaged (checksum does not match); try again"; fi
   tar -xzf "$TMP/c.tar.gz" -C "$TMP"
-  DESKTOP="$TMP/calinator.desktop"
-  ICON="$TMP/calinator.svg"
+  DESKTOP="$TMP/calendar.desktop"
+  ICON="$TMP/calendar.svg"
 fi
 
 mkdir -p "$BIN_DIR" "$APP_DIR"
-install -m 755 "$TMP/calinator" "$BIN_DIR/calinator"
-if [ -f "$ICON" ]; then mkdir -p "$ICON_DIR" && install -m 644 "$ICON" "$ICON_DIR/calinator.svg"; fi
+install -m 755 "$TMP/calendar" "$BIN_DIR/calendar"
+if [ -f "$ICON" ]; then mkdir -p "$ICON_DIR" && install -m 644 "$ICON" "$ICON_DIR/calendar.svg"; fi
 if [ -f "$DESKTOP" ]; then
   # Point the launcher at this binary, so it works without ~/.local/bin in PATH.
-  sed "s|^Exec=calinator|Exec=$BIN_DIR/calinator|" "$DESKTOP" > "$APP_DIR/calinator.desktop"
-  # Open .ics files and webcal: links with Calinator.
+  sed "s|^Exec=calendar|Exec=$BIN_DIR/calendar|" "$DESKTOP" > "$APP_DIR/calendar.desktop"
+  # Open .ics files and webcal: links with Calendar.
   if command -v xdg-mime >/dev/null; then
     mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}"
-    xdg-mime default calinator.desktop text/calendar x-scheme-handler/webcal x-scheme-handler/webcals || true
+    xdg-mime default calendar.desktop text/calendar x-scheme-handler/webcal x-scheme-handler/webcals || true
   fi
   if command -v update-desktop-database >/dev/null; then update-desktop-database "$APP_DIR" 2>/dev/null || true; fi
 fi
 # The reminder service runs the program too: start the new one.
-if command -v systemctl >/dev/null; then systemctl --user try-restart calinator.service 2>/dev/null || true; fi
+if command -v systemctl >/dev/null; then systemctl --user try-restart calendar.service 2>/dev/null || true; fi
 
-say "Installed $BIN_DIR/calinator"
+say "Installed $BIN_DIR/calendar"
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *) say "Add $BIN_DIR to your PATH." ;;
 esac
-say "Run: calinator   (check your setup with: calinator doctor)"
-say "Reminders with the app closed: calinator daemon --install"
-say "Updates: press U in the app, or run: calinator update"
+say "Run: calendar   (check your setup with: calendar doctor)"
+say "Reminders with the app closed: calendar daemon --install"
+say "Updates: press U in the app, or run: calendar update"

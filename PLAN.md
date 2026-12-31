@@ -1,4 +1,4 @@
-# Calinator — Plan
+# Calendar — Plan
 
 MVP: M0–M6 — Spacecraft Software edition of Calinator
 

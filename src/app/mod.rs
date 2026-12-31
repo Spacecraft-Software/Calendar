@@ -60,7 +60,7 @@ impl View {
     }
 
     /// The view to open with: the start setting, or with "last" the view
-    /// that was open when Calinator closed.
+    /// that was open when Calendar closed.
     fn on_start(settings: &Settings, store: &Store) -> View {
         match settings.start_view.as_str() {
             "last" => View::from_id(&store.meta("last_view").ok().flatten().unwrap_or_default()),
@@ -123,7 +123,7 @@ pub struct App {
     pub update: Option<crate::update::Release>,
     /// Answers from update checks and installs, done on their own thread.
     updates: (Sender<UpdateMsg>, Receiver<UpdateMsg>),
-    /// After quitting, start this program (the updated Calinator).
+    /// After quitting, start this program (the updated Calendar).
     pub restart: Option<std::path::PathBuf>,
     /// The event form asked for `$EDITOR` (opened by the run loop).
     pub open_editor: bool,
@@ -1172,7 +1172,7 @@ impl App {
                         };
                     } else {
                         match res {
-                            Ok(_) => self.flash(format!("Installed v{version}: restart Calinator to use it")),
+                            Ok(_) => self.flash(format!("Installed v{version}: restart Calendar to use it")),
                             Err(e) => self.flash(format!("⚠ Update failed: {e}")),
                         }
                     }
@@ -1208,14 +1208,14 @@ pub fn run(store: Store, db: &Path, message: Option<String>) -> std::io::Result<
         // First run: offer to add an online calendar.
         app.dialog = Some(Dialog::Accounts(accounts::AccountsUi::welcome()));
     }
-    // Settings live in ~/.config/calinator/config.toml: say when it can't be
+    // Settings live in ~/.config/calendar/config.toml: say when it can't be
     // read, and write it once for people who had settings only in the store.
     match Settings::from_file() {
         Some(Err(e)) => app.flash(format!("⚠ Settings file can't be read, using the last good settings: {e}")),
         None => app.save_settings(),
         Some(Ok(_)) => {}
     }
-    // Ask once whether Calinator may look for updates; the question waits
+    // Ask once whether Calendar may look for updates; the question waits
     // while another dialog is open.
     if app.dialog.is_none() && !app.settings.update_asked {
         app.dialog = Some(Dialog::UpdateAsk);
@@ -1272,7 +1272,7 @@ pub fn run(store: Store, db: &Path, message: Option<String>) -> std::io::Result<
         // (not with the other arguments: an opened .ics file was imported already).
         use std::os::unix::process::CommandExt;
         let e = std::process::Command::new(&exe).arg("--db").arg(db).exec();
-        eprintln!("calinator: can't start the new version ({e}). Run calinator again.");
+        eprintln!("calendar: can't start the new version ({e}). Run calendar again.");
     }
     result
 }
@@ -1624,10 +1624,7 @@ mod tests {
     fn update_window_fits_its_text_and_scrolls_long_notes() {
         let cmd = crate::update::INSTALL_CMD;
         let manual = || {
-            dialogs::UpdateState::Manual(crate::update::Manual {
-                why: "Calinator can't find its own program file.".into(),
-                cmd: cmd.into(),
-            })
+            dialogs::UpdateState::Manual(crate::update::Manual { why: "Calendar can't find its own program file.".into(), cmd: cmd.into() })
         };
         let notes: Vec<String> =
             (1..=30).map(|i| format!("• Change number {i}: something new that is long enough to wrap onto a second line here")).collect();

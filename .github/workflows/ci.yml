@@ -53,4 +53,4 @@ jobs:
       - name: Install script is POSIX sh
         run: shellcheck -s sh install.sh
       - name: Manual builds
-        run: sudo apt-get install -y texinfo && makeinfo doc/calinator.texi -o /tmp/calinator.info
+        run: sudo apt-get install -y texinfo && makeinfo doc/calendar.texi -o /tmp/calendar.info

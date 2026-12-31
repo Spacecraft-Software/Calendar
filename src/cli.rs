@@ -23,20 +23,20 @@ use crate::{quickadd, recur, tz};
 type Result<T = Done, E = Fail> = std::result::Result<T, E>;
 
 const EXAMPLES: &str = "Examples:
-  calinator                                     open the app
-  calinator agenda --days 3
-  calinator agenda --json                       the same, for programs
-  calinator event create lunch with Sarah tomorrow 1pm
-  calinator event delete ID --scope this --start 2026-11-02T05:30:00Z --yes
+  calendar                                     open the app
+  calendar agenda --days 3
+  calendar agenda --json                       the same, for programs
+  calendar event create lunch with Sarah tomorrow 1pm
+  calendar event delete ID --scope this --start 2026-11-02T05:30:00Z --yes
 
 Days: today, tomorrow, fri, nov 20, 2026-11-20.
 Exit codes: 0 done, 1 failed, 2 usage, 3 not found, 4 not allowed, 5 conflict.
 
-https://github.com/Spacecraft-Software/calinator
+https://github.com/Spacecraft-Software/Calendar
 Maintained by Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>";
 
 #[derive(Debug, Parser)]
-#[command(name = "calinator", about = "A terminal calendar.", after_help = EXAMPLES, disable_version_flag = true)]
+#[command(name = "calendar", about = "A terminal calendar.", after_help = EXAMPLES, disable_version_flag = true)]
 pub struct Cli {
     #[command(flatten)]
     pub global: Global,
@@ -302,7 +302,7 @@ impl Ctx {
 
 fn day(ctx: &Ctx, s: &str) -> Result<NaiveDate> {
     quickadd::parse_date(s, ctx.today(), ctx.settings.day_first)
-        .ok_or_else(|| Fail::usage(format!("can't read the day “{s}”"), "calinator event list --from 2026-11-20 --json"))
+        .ok_or_else(|| Fail::usage(format!("can't read the day “{s}”"), "calendar event list --from 2026-11-20 --json"))
 }
 
 /// Times of a timed span: UTC for the record, plus the user's local reading.
@@ -403,7 +403,7 @@ fn event_list(ctx: &Ctx, from: Option<&str>, to: Option<&str>) -> Result {
     let from = from.map(|s| day(ctx, s)).transpose()?.unwrap_or(ctx.today());
     let to = to.map(|s| day(ctx, s)).transpose()?.unwrap_or(from + Duration::days(6));
     if to < from {
-        return Err(Fail::usage("--to is before --from", "calinator event list --from today --to fri --json"));
+        return Err(Fail::usage("--to is before --from", "calendar event list --from today --to fri --json"));
     }
     let (occs, events) = range(ctx, from, to + Duration::days(1))?;
     Ok(listed(ctx, &occs, &events))
@@ -416,15 +416,15 @@ fn writable_calendar(ctx: &Ctx, name: Option<&str>) -> Result<crate::model::Cale
         Some(name) => cals
             .iter()
             .find(|c| c.name.eq_ignore_ascii_case(name) || c.id == name)
-            .ok_or_else(|| Fail::new(Code::NotFound, format!("no calendar “{name}”"), "calinator calendar list --json"))?,
+            .ok_or_else(|| Fail::new(Code::NotFound, format!("no calendar “{name}”"), "calendar calendar list --json"))?,
         None => cals
             .iter()
             .find(|c| c.default && !c.read_only)
             .or_else(|| cals.iter().find(|c| !c.read_only))
-            .ok_or_else(|| Fail::new(Code::NotFound, "no calendar to add to", "calinator calendar list --json"))?,
+            .ok_or_else(|| Fail::new(Code::NotFound, "no calendar to add to", "calendar calendar list --json"))?,
     };
     if cal.read_only {
-        return Err(Fail::new(Code::Denied, format!("“{}” is read-only", cal.name), "calinator calendar list --json"));
+        return Err(Fail::new(Code::Denied, format!("“{}” is read-only", cal.name), "calendar calendar list --json"));
     }
     Ok(cal.clone())
 }
@@ -435,7 +435,7 @@ fn event_create(ctx: &mut Ctx, text: &[String], calendar: Option<&str>, dry_run:
     let now = tz::local(Utc::now(), ctx.zone);
     let p = quickadd::parse(&text, now, ctx.settings.day_first);
     if p.title.trim().is_empty() {
-        return Err(Fail::usage("the event needs a title", "calinator event create lunch tomorrow 1pm"));
+        return Err(Fail::usage("the event needs a title", "calendar event create lunch tomorrow 1pm"));
     }
     let d = p.date.unwrap_or(now.date());
     let mut e = Event {
@@ -495,7 +495,7 @@ fn picked(ctx: &Ctx, pick: &Pick) -> Result<(Event, Vec<Event>, Target, Scope)> 
         .store
         .event(id)
         .or_fail()?
-        .ok_or_else(|| Fail::new(Code::NotFound, format!("no event with id {id}"), "calinator event list --json"))?;
+        .ok_or_else(|| Fail::new(Code::NotFound, format!("no event with id {id}"), "calendar event list --json"))?;
     let group = ctx.store.group(&e.uid).or_fail()?;
     let repeating = group.iter().any(|x| x.is_series());
     let scope = match pick.scope.as_deref() {
@@ -505,7 +505,7 @@ fn picked(ctx: &Ctx, pick: &Pick) -> Result<(Event, Vec<Event>, Target, Scope)> 
         None if repeating => {
             return Err(Fail::usage(
                 "a repeating event needs --scope this, following or all",
-                format!("calinator event list --json  # then add --scope this --start <instance_start> for {id}"),
+                format!("calendar event list --json  # then add --scope this --start <instance_start> for {id}"),
             ));
         }
         None => Scope::All,
@@ -513,12 +513,12 @@ fn picked(ctx: &Ctx, pick: &Pick) -> Result<(Event, Vec<Event>, Target, Scope)> 
     let original = match pick.start.as_deref() {
         Some(s) => {
             let at = DateTime::parse_from_rfc3339(s)
-                .map_err(|_| Fail::usage("--start is the instance_start of an instance", "calinator event list --json"))?
+                .map_err(|_| Fail::usage("--start is the instance_start of an instance", "calendar event list --json"))?
                 .with_timezone(&Utc);
             Some(tz::local(at, recur::event_zone(&e, ctx.zone)))
         }
         None if repeating && scope != Scope::All => {
-            return Err(Fail::usage("this scope needs --start (the instance_start)", "calinator event list --json"));
+            return Err(Fail::usage("this scope needs --start (the instance_start)", "calendar event list --json"));
         }
         None => e.recurrence_id.or(repeating.then_some(e.start)),
     };
@@ -559,7 +559,7 @@ fn event_edit(ctx: &mut Ctx, pick: &Pick, change: &Change, dry_run: bool) -> Res
     let (e, group, target, scope) = picked(ctx, pick)?;
     let cals = ctx.store.calendars().or_fail()?;
     if cals.iter().any(|c| c.id == e.calendar && c.read_only) {
-        return Err(Fail::new(Code::Denied, format!("“{}” is in a read-only calendar", e.title), "calinator calendar list --json"));
+        return Err(Fail::new(Code::Denied, format!("“{}” is in a read-only calendar", e.title), "calendar calendar list --json"));
     }
     // The picked instance as it is now: its own start and end, in the event's zone.
     let mut edited = e.clone();
@@ -570,7 +570,7 @@ fn event_edit(ctx: &mut Ctx, pick: &Pick, change: &Change, dry_run: bool) -> Res
     if [&change.title, &change.description, &change.location, &change.when, &change.calendar].iter().all(|v| v.is_none()) {
         return Err(Fail::usage(
             "nothing to change: give --title, --description, --location, --when or --calendar",
-            "calinator event edit --help",
+            "calendar event edit --help",
         ));
     }
     if let Some(t) = &change.title {
@@ -612,7 +612,7 @@ fn retime(ctx: &Ctx, e: &mut Event, when: &str) -> Result<()> {
     let now = tz::local(Utc::now(), ctx.zone);
     let p = quickadd::parse(when, now, ctx.settings.day_first);
     if p.date.is_none() && p.start.is_none() && p.minutes.is_none() && !p.all_day {
-        return Err(Fail::usage(format!("can't read the time “{when}”"), "calinator event edit ID --when 'fri 3pm-4pm'"));
+        return Err(Fail::usage(format!("can't read the time “{when}”"), "calendar event edit ID --when 'fri 3pm-4pm'"));
     }
     let day = p.date.unwrap_or(e.start.date());
     if p.all_day {
@@ -626,7 +626,7 @@ fn retime(ctx: &Ctx, e: &mut Event, when: &str) -> Result<()> {
     let start = match p.start {
         Some(t) => day.and_time(t),
         None if e.all_day => {
-            return Err(Fail::usage("the event is all-day now: give a time too", "calinator event edit ID --when 'fri 3pm'"));
+            return Err(Fail::usage("the event is all-day now: give a time too", "calendar event edit ID --when 'fri 3pm'"));
         }
         None => day.and_time(e.start.time()),
     };
@@ -649,7 +649,7 @@ fn retime(ctx: &Ctx, e: &mut Event, when: &str) -> Result<()> {
 fn search(ctx: &Ctx, text: &[String]) -> Result {
     let q = text.join(" ").to_lowercase();
     if q.trim().is_empty() {
-        return Err(Fail::usage("search for what?", "calinator search dentist --json"));
+        return Err(Fail::usage("search for what?", "calendar search dentist --json"));
     }
     let events = ctx.shown_events()?;
     let now = Utc::now();
@@ -737,16 +737,16 @@ pub fn import(db: &Path, what: &str, calendar: Option<&str>, dry_run: bool) -> R
     } else {
         let p = what.strip_prefix("file://").unwrap_or(what);
         if !Path::new(p).is_file() {
-            return Err(Fail::new(Code::NotFound, format!("no file {p}"), "calinator import /path/to/file.ics --dry-run"));
+            return Err(Fail::new(Code::NotFound, format!("no file {p}"), "calendar import /path/to/file.ics --dry-run"));
         }
         crate::webcal::import_file(&mut ctx.store, Path::new(p), calendar, ctx.zone).or_fail()
     }
 }
 
-/// How long `calinator sync` waits for another Calinator's sync to end.
+/// How long `calendar sync` waits for another Calendar's sync to end.
 const SYNC_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// `calinator sync`: sync every account now and say what happened.
+/// `calendar sync`: sync every account now and say what happened.
 fn sync(db: &Path, dry_run: bool) -> Result {
     use crate::sync::runner::{Outcome, summary, sync_all};
     if dry_run {
@@ -762,8 +762,8 @@ fn sync(db: &Path, dry_run: bool) -> Result {
         }
     };
     match outcome {
-        Outcome::NoAccounts => Ok(Done::new(json!([]), "No online accounts. Add one in the app (@) or with: calinator account add")),
-        Outcome::Busy => Err(Fail::new(Code::Conflict, "another Calinator is still syncing", "calinator sync --json")),
+        Outcome::NoAccounts => Ok(Done::new(json!([]), "No online accounts. Add one in the app (@) or with: calendar account add")),
+        Outcome::Busy => Err(Fail::new(Code::Conflict, "another Calendar is still syncing", "calendar sync --json")),
         Outcome::Done(results) => {
             let data = results
                 .iter()
@@ -854,7 +854,7 @@ fn conflict_list(ctx: &Ctx) -> Result {
     out.push(if list.is_empty() {
         "No conflicts.".into()
     } else {
-        "To keep your version or dismiss one: open calinator and press !".into()
+        "To keep your version or dismiss one: open calendar and press !".into()
     });
     Ok(Done::new(Value::Array(list), out.join("\n")))
 }
@@ -897,7 +897,7 @@ fn addresses(raw: &[String]) -> Result<Vec<String>> {
         if !mail.contains('@') || mail.starts_with('@') || mail.ends_with('@') {
             return Err(Fail::usage(
                 format!("--email needs an email address, got “{r}”"),
-                "calinator account add vdir FOLDER --email you@example.org",
+                "calendar account add vdir FOLDER --email you@example.org",
             ));
         }
         if !out.iter().any(|m| m.eq_ignore_ascii_case(mail)) {
@@ -914,7 +914,7 @@ fn calendars_word(n: usize) -> &'static str {
 fn account_add(db: &Path, ctx: &Ctx, add: &AddCommand, dry_run: bool) -> Result {
     use crate::accounts::{self as acc, Account, ICLOUD_URL, Kind};
     use crate::sync::Provider;
-    let taken = |existing: &str| Fail::new(Code::Conflict, format!("{existing} is already added"), "calinator account list --json");
+    let taken = |existing: &str| Fail::new(Code::Conflict, format!("{existing} is already added"), "calendar account list --json");
     let (kind, url, user) = match add {
         AddCommand::Vdir { folder, email } => {
             let mail = addresses(email)?;
@@ -955,7 +955,7 @@ fn account_add(db: &Path, ctx: &Ctx, add: &AddCommand, dry_run: bool) -> Result 
             }
             return Ok(Done::new(
                 json!({"id": a.id, "name": name, "calendars": n}),
-                format!("Added {name}: {n} {}. Run calinator sync (or open the app).", calendars_word(n)),
+                format!("Added {name}: {n} {}. Run calendar sync (or open the app).", calendars_word(n)),
             ));
         }
         AddCommand::Caldav { url, user } => (Kind::CalDav, url.clone(), user.clone()),
@@ -990,7 +990,7 @@ fn account_add(db: &Path, ctx: &Ctx, add: &AddCommand, dry_run: bool) -> Result 
     }
     Ok(Done::new(
         json!({"id": a.id, "name": name, "calendars": n}),
-        format!("Added {name}: {n} {}. Run calinator sync (or open the app).", calendars_word(n)),
+        format!("Added {name}: {n} {}. Run calendar sync (or open the app).", calendars_word(n)),
     ))
 }
 
@@ -1002,7 +1002,7 @@ fn account_remove(ctx: Ctx, id: &str, global: &Global) -> Result {
         .or_fail()?
         .into_iter()
         .find(|a| a.id == id)
-        .ok_or_else(|| Fail::new(Code::NotFound, "no such account", "calinator account list --json"))?;
+        .ok_or_else(|| Fail::new(Code::NotFound, "no such account", "calendar account list --json"))?;
     let data = json!({"id": a.id, "name": a.name, "dry_run": global.dry_run});
     if global.dry_run {
         return Ok(Done::new(data, format!("Would remove {}", plain(&a.name))));
@@ -1049,16 +1049,23 @@ fn daemon(db: &Path, custom_db: bool, install: bool, uninstall: bool, dry_run: b
     Ok(Done::new(json!({"action": action, "message": message}), message))
 }
 
-/// The database a command works on.
-pub fn db_path(global: &Global) -> PathBuf {
+/// The database a command works on. Unless `--dry-run`, the calendar and
+/// settings from the old name are copied over the first time.
+pub fn db_path(global: &Global) -> std::result::Result<PathBuf, Fail> {
+    if !global.dry_run {
+        crate::legacy::copy_config(&crate::settings::config_path());
+    }
+    if let Some(db) = &global.db {
+        return Ok(db.clone());
+    }
     let folder = if global.dry_run { crate::store::data_path } else { crate::store::data_dir };
-    global.db.clone().unwrap_or_else(|| folder().join("calinator.db"))
+    crate::legacy::database(folder().join("calendar.db"), global.dry_run).map_err(|e| Fail::from(Text(e)))
 }
 
 /// Runs one headless command. The app, `update`, `schema`, `describe` and
 /// `mcp` are started by the program itself.
 pub fn execute(global: &Global, command: &Command) -> Result {
-    let db = db_path(global);
+    let db = db_path(global)?;
     let dry = global.dry_run;
     match command {
         Command::Agenda { days } => agenda(&Ctx::open(&db, dry)?, *days),
@@ -1087,7 +1094,7 @@ pub fn execute(global: &Global, command: &Command) -> Result {
         Command::Doctor => Ok(doctor(&db, dry)),
         Command::Daemon { install, uninstall } => daemon(&db, global.db.is_some(), *install, *uninstall, dry),
         Command::Update | Command::Schema | Command::Describe | Command::Mcp => {
-            Err(Fail::usage("that command is not headless", "calinator --help"))
+            Err(Fail::usage("that command is not headless", "calendar --help"))
         }
     }
 }

@@ -124,7 +124,7 @@ actions! {
     Themes "themes" "App" "Themes" ["T"];
     Settings "settings" "App" "Settings" ["S"];
     Help "help" "App" "Help: all keys" ["?"];
-    Update "update" "App" "Update Calinator" ["U"];
+    Update "update" "App" "Update Calendar" ["U"];
     Quit "quit" "App" "Quit" ["q", "ctrl+c"];
 }
 

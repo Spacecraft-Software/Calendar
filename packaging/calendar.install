@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Stepan Manookian
+# SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+# SPDX-License-Identifier: GPL-3.0-or-later AND MIT
+
+post_install() {
+  install-info /usr/share/info/calendar.info /usr/share/info/dir 2>/dev/null || true
+  echo "Run: calendar   (check your setup with: calendar doctor)"
+  echo "Reminders with the app closed: calendar daemon --install"
+}
+
+post_upgrade() {
+  # A running reminder service keeps the old program until restarted.
+  echo "If you use reminders: systemctl --user restart calendar"
+}
+
+post_remove() {
+  install-info --delete /usr/share/info/calendar.info /usr/share/info/dir 2>/dev/null || true
+}

@@ -25,7 +25,7 @@ pub fn split(text: &str) -> (String, String) {
 /// Opens `text` in the user's editor and returns what they saved. The file
 /// is new, private (0600) and removed afterwards.
 pub fn edit(text: &str) -> Result<String, String> {
-    let path = std::env::temp_dir().join(format!("calinator-{}.md", crate::model::new_id()));
+    let path = std::env::temp_dir().join(format!("calendar-{}.md", crate::model::new_id()));
     let mut f =
         std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let written = f.write_all(text.as_bytes());
