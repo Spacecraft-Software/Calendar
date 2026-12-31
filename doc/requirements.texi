@@ -4,7 +4,8 @@
 @node Needs
 @chapter Needs
 
-These say why the program exists.  The requirements trace to them.
+These say why the program exists.  The requirements trace to them.  The
+maintainer accepted them on 2027-01-01.
 
 @table @code
 @item CLD-NEED-001
@@ -24,7 +25,8 @@ I can update the program and trust what I get.
 @node Requirements
 @chapter Requirements
 
-The set is a draft until the maintainer baselines it.  The test
+The maintainer baselined the set on 2027-01-01.  A requirement with the
+status @code{draft} is not part of that baseline.  The test
 @file{tests/trace.rs} checks it against the markers in the code.
 
 @table @code

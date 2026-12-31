@@ -32,7 +32,7 @@ MVP: M0–M6 — Spacecraft Software edition of Calinator
 
 - [x] P-012 Terminal protocols and their override
 - [x] P-013 Accessible mode and undo in text fields
-- [ ] P-014 Check accessible mode with a screen reader
+- [ ] P-014 Check accessible mode with a screen reader (later: the maintainer deferred it on 2027-01-01)
 
 ## M6 — Manual, packaging, CI
 
