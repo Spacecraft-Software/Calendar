@@ -120,6 +120,7 @@ fn local_create_edit_delete_reach_the_server() {
     assert_eq!(w.pending(), 0);
 }
 
+// Verifies: CLD-SRS-010
 #[test]
 fn offline_edits_wait_and_nothing_is_lost() {
     let mut w = World::new();
@@ -139,6 +140,7 @@ fn offline_edits_wait_and_nothing_is_lost() {
     assert_eq!(w.pending(), 0);
 }
 
+// Verifies: CLD-SRS-011
 #[test]
 fn changed_on_both_sides_server_wins_and_ours_is_kept() {
     let mut w = World::new();
@@ -156,6 +158,7 @@ fn changed_on_both_sides_server_wins_and_ours_is_kept() {
     assert_eq!(w.pending(), 0);
 }
 
+// Verifies: CLD-SRS-015
 #[test]
 fn deleted_on_server_but_edited_here_is_put_back() {
     let mut w = World::new();
@@ -181,6 +184,7 @@ fn deleted_on_server_and_untouched_here_goes_away() {
     assert!(w.local("u1").is_empty());
 }
 
+// Verifies: CLD-SRS-015
 #[test]
 fn deleted_here_but_changed_on_server_comes_back() {
     let mut w = World::new();
@@ -253,6 +257,7 @@ fn moving_to_another_calendar_moves_on_the_server() {
     assert!(s.object("work", "u1").is_some());
 }
 
+// Verifies: CLD-SRS-014
 #[test]
 fn guests_are_told_only_when_the_user_said_so() {
     let mut w = World::new();
@@ -267,6 +272,7 @@ fn guests_are_told_only_when_the_user_said_so() {
     assert_eq!(w.fake.0.lock().unwrap().notified, vec![false, true]);
 }
 
+// Verifies: CLD-SRS-016
 #[test]
 fn an_edit_during_sync_stays_queued() {
     let mut w = World::new();
@@ -294,6 +300,7 @@ fn uploads_start_from_the_server_text() {
     assert_eq!(s.raws.last().unwrap().as_deref(), Some("raw \"2\""));
 }
 
+// Verifies: CLD-SRS-017
 #[test]
 fn an_account_removed_during_sync_stays_removed() {
     let mut w = World::new();

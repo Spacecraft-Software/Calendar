@@ -992,6 +992,7 @@ DTEND;TZID=America/New_York:20261109T110000\r\nSUMMARY:Sync later\r\nX-KEEP:over
 BEGIN:VEVENT\r\nUID:m@x\r\nRECURRENCE-ID;TZID=America/New_York:20261116T090000\r\nDTSTART;TZID=America/New_York:20261116T120000\r\n\
 DTEND;TZID=America/New_York:20261116T130000\r\nSUMMARY:Dropped\r\nX-DROP:yes\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 
+    // Verifies: CLD-SRS-012
     #[test]
     fn merge_keeps_what_we_do_not_edit() {
         let user: Tz = "Asia/Dubai".parse().unwrap();

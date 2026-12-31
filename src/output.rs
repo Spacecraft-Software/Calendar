@@ -280,6 +280,7 @@ pub fn default_format() -> Format {
 mod tests {
     use super::*;
 
+    // Verifies: CLD-SRS-024
     #[test]
     fn envelope_drops_nulls_and_formats_agree() {
         let done = || Done::new(json!([{"id": "a", "title": "=x, \"y\"", "location": null}]), "text");

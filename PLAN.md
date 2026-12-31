@@ -6,7 +6,7 @@ MVP: M0–M6 — Spacecraft Software edition of Calinator
 
 - [x] P-001 Point the updater, install script, flake and README at this repository
 - [x] P-002 Add CREDITS.md and move the PKGBUILD to packaging/
-- [ ] P-003 Leave the GitHub fork network (maintainer, on GitHub)
+- [x] P-003 Leave the GitHub fork network
 
 ## M1 — Safety fixes
 
@@ -42,7 +42,7 @@ MVP: M0–M6 — Spacecraft Software edition of Calinator
 - [ ] P-018 Put source hashes in the package files at the first release
 ## M7 — Category B records
 
-- [ ] P-019 Requirements (Texinfo) and a traceability matrix in CI (Standard §20, §21)
+- [x] P-019 Requirements (Texinfo) and a traceability matrix in CI (Standard §20, §21)
 - [ ] P-020 Resource budgets and public interface document (§22, §23)
 - [ ] P-021 Trust-path dependency review and an SBOM per release (§24)
 - [ ] P-022 Baselines, anomaly records and COMPLIANCE.md (§19.5, §25)

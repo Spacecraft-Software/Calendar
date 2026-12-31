@@ -118,6 +118,7 @@ fn files_come_in_and_edits_go_back_as_files() {
     assert!(w.local("standup@x").is_empty());
 }
 
+// Verifies: CLD-SRS-013
 #[test]
 fn a_file_changed_meanwhile_is_not_overwritten() {
     let mut w = World::new("conflict");

@@ -979,6 +979,7 @@ mod tests {
         assert_eq!(e.attendees[1].status, Partstat::NeedsAction, "other guests keep what the organizer sent");
     }
 
+    // Verifies: CLD-SRS-004
     #[test]
     fn all_day_events_keep_their_day() {
         // Midnight in the event's own zone, or shifted to UTC: the same day either way.

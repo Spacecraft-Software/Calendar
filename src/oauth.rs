@@ -573,6 +573,7 @@ mod tests {
         assert_eq!(params["bad"], "%zz%4");
     }
 
+    // Verifies: CLD-SRS-042
     #[test]
     fn redirect_checks_state_and_reports_errors() {
         assert_eq!(redirect_code("state=s1&code=4%2F0Ab", "s1"), Ok("4/0Ab".to_string()));
@@ -636,6 +637,7 @@ mod tests {
         reply
     }
 
+    // Verifies: CLD-SRS-042
     #[test]
     fn wait_rejects_wrong_state_and_stops_on_cancel() {
         let pending = begin(&app()).unwrap();

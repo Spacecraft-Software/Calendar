@@ -15,6 +15,7 @@ fn failures(t: &Theme) -> Vec<String> {
         .collect()
 }
 
+// Verifies: CLD-SRS-051
 #[test]
 fn every_builtin_passes_every_pair() {
     let bad: Vec<String> = builtin().iter().flat_map(failures).collect();
@@ -141,6 +142,7 @@ fn steelbore_is_registered_in_full() {
     assert!(by_id("steelbore-mono").is_some_and(|t| t.mono));
 }
 
+// Verifies: CLD-SRS-053
 #[test]
 fn the_system_theme_is_resolved_in_order() {
     let known = |s: &str| by_id(s).is_some();
@@ -163,6 +165,7 @@ fn the_system_theme_is_resolved_in_order() {
     assert_eq!(got(&inputs), ("nord".into(), "settings"));
 }
 
+// Verifies: CLD-SRS-052
 #[test]
 fn variants_overlay_the_base_palette() {
     let known = |s: &str| by_id(s).is_some();

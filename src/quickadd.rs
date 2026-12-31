@@ -454,6 +454,7 @@ mod tests {
         NaiveTime::parse_from_str(s, "%H:%M").ok()
     }
 
+    // Verifies: CLD-SRS-005
     #[test]
     fn common_phrases() {
         let p = parse("lunch with Sarah tomorrow 1pm", now(), false);
@@ -492,6 +493,7 @@ mod tests {
         assert_eq!(p.rrule.as_deref(), Some("FREQ=WEEKLY"));
     }
 
+    // Verifies: CLD-SRS-005
     #[test]
     fn past_month_day_means_next_year_and_numbers_stay_in_title() {
         let p = parse("party jan 5", now(), false);
@@ -500,6 +502,7 @@ mod tests {
         assert_eq!((p.title.as_str(), p.start), ("buy 3 apples", None));
     }
 
+    // Verifies: CLD-SRS-005
     #[test]
     fn slash_dates_follow_the_date_order_setting() {
         // Issue #21: "06/07" is the 6th of July for day-first users.
@@ -512,6 +515,7 @@ mod tests {
         assert_eq!(parse_repeat("every week until 1/2 2027", now().date(), true), Some(Some("FREQ=WEEKLY;UNTIL=20270201".into())));
     }
 
+    // Verifies: CLD-SRS-005
     #[test]
     fn four_digit_times_without_a_colon() {
         // Issue #25: "0830" / "1600" in time fields, after "at" and in ranges.

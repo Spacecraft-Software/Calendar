@@ -1,0 +1,283 @@
+@c SPDX-FileCopyrightText: 2026 Mohamed Hammad <Mohamed.Hammad@SpacecraftSoftware.org>
+@c SPDX-License-Identifier: CC-BY-SA-4.0
+
+@node Needs
+@chapter Needs
+
+These say why the program exists.  The requirements trace to them.
+
+@table @code
+@item CLD-NEED-001
+I see and manage my calendar in a terminal, mostly from the keyboard.
+@item CLD-NEED-002
+My calendar stays in step with the services I already use, and no change of mine is lost.
+@item CLD-NEED-003
+Scripts and coding agents can read and change my calendar without surprising me.
+@item CLD-NEED-004
+My sign-ins and my calendar stay private, and nothing changes them without my intent.
+@item CLD-NEED-005
+I can use the program with a screen reader, or without relying on color.
+@item CLD-NEED-006
+I can update the program and trust what I get.
+@end table
+
+@node Requirements
+@chapter Requirements
+
+The set is a draft until the maintainer baselines it.  The test
+@file{tests/trace.rs} checks it against the markers in the code.
+
+@table @code
+@item CLD-SRS-001
+The program shall keep the wall-clock time of a repeating event in the event's own time zone across daylight saving changes.
+@*
+Rationale: A meeting at 9:00 stays at 9:00.
+@*
+Source: CLD-NEED-001.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-002
+When a month or year has no day that a repeat rule names, the program shall skip that occurrence.
+@*
+Rationale: Moving it to another day would invent an event.
+@*
+Source: CLD-NEED-001.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-003
+When the user changes or deletes a repeating event, the program shall apply it to the chosen scope only: this occurrence, this and following, or all.
+@*
+Rationale: The user decides how much of a series changes.
+@*
+Source: CLD-NEED-001.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-004
+The program shall show an all-day event on each day it covers, in every time zone.
+@*
+Rationale: An all-day event has dates, not instants.
+@*
+Source: CLD-NEED-001.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-005
+The program shall create an event from a line of plain words that names its title, day and time.
+@*
+Rationale: It is the fastest way to add an event.
+@*
+Source: CLD-NEED-001.  Priority: expected.  Method: test.  Status: verified.
+@item CLD-SRS-006
+The program shall let the user assign other keys to its actions.
+@*
+Rationale: Terminals and habits differ.
+@*
+Source: CLD-NEED-001.  Priority: expected.  Method: test.  Status: verified.
+@item CLD-SRS-007
+When the user imports the same file again, the program shall not add its events a second time.
+@*
+Rationale: Duplicates are hard to clean up.
+@*
+Source: CLD-NEED-001.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-008
+The program shall show a due reminder no more than once, also when the app and the reminder service run together.
+@*
+Rationale: A missed or repeated reminder is not trusted.
+@*
+Source: CLD-NEED-001.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-009
+The program shall show each due reminder, also after an attempt to show it failed.
+@*
+Rationale: A missed reminder is not trusted.
+@*
+Source: CLD-NEED-001.  Priority: mandatory.  Method: test.  Status: draft.
+@item CLD-SRS-010
+While a server cannot be reached, the program shall keep local changes and send them later.
+@*
+Rationale: A laptop is often offline.
+@*
+Source: CLD-NEED-002.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-011
+When an event changed both here and on the server, the program shall keep the local version for the user to restore.
+@*
+Rationale: No change of the user may vanish.
+@*
+Source: CLD-NEED-002.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-012
+When the program saves an event, it shall keep the properties that it does not edit.
+@*
+Rationale: Other devices store their own data on an event.
+@*
+Source: CLD-NEED-002.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-013
+When another program changed a calendar file, the program shall not overwrite that file.
+@*
+Rationale: The other change would be lost.
+@*
+Source: CLD-NEED-002.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-014
+The program shall ask the server to email guests only when the user chose that.
+@*
+Rationale: An email cannot be taken back.
+@*
+Source: CLD-NEED-002.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-015
+When one side deleted an event that the other side edited, the program shall keep the event.
+@*
+Rationale: An edit is stronger evidence of intent than a delete.
+@*
+Source: CLD-NEED-002.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-016
+When the user edits an event during a sync, the program shall send that edit in a later sync.
+@*
+Rationale: The edit is not part of what is being sent.
+@*
+Source: CLD-NEED-002.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-017
+When the user removes an account during a sync, the program shall not restore it.
+@*
+Rationale: Removal is deliberate.
+@*
+Source: CLD-NEED-004.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-020
+When a command line holds an option that the program does not know, the program shall exit with code 2 and change nothing.
+@*
+Rationale: A mistyped safety option must not be skipped.
+@*
+Source: CLD-NEED-003.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-021
+When a command changes a repeating event without naming a scope, the program shall refuse it.
+@*
+Rationale: A default scope deletes more than was meant.
+@*
+Source: CLD-NEED-003.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-022
+While no person can be asked, the program shall delete only when the command confirms it.
+@*
+Rationale: A script cannot answer a question.
+@*
+Source: CLD-NEED-003.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-023
+When --dry-run is given, the program shall not create or change a calendar file.
+@*
+Rationale: A preview is trusted to be harmless.
+@*
+Source: CLD-NEED-003.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-024
+When the output is not a terminal, the program shall write JSON in a fixed envelope with UTC times.
+@*
+Rationale: Programs need one shape and one time zone.
+@*
+Source: CLD-NEED-003.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-025
+When a change was saved, the program shall not report failure because of an output option.
+@*
+Rationale: A retry would make the change twice.
+@*
+Source: CLD-NEED-003.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-026
+The program shall not read a value from a tool call as an option.
+@*
+Rationale: An agent may pass text written by others.
+@*
+Source: CLD-NEED-003.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-027
+The program shall not offer a command that reads a password as a tool to agents, over MCP or in a schema for a model provider.
+@*
+Rationale: Agents do not handle passwords.
+@*
+Source: CLD-NEED-004.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-028
+When the program writes calendar text as plain text or CSV, it shall replace each control character, except a line break or tab inside a quoted CSV field.
+@*
+Rationale: An invitation is written by a stranger.
+@*
+Source: CLD-NEED-004.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-029
+While an agent or CI runs the program, the program shall not write terminal control sequences.
+@*
+Rationale: They corrupt what a program reads.
+@*
+Source: CLD-NEED-003.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-030
+When a signal stops the app, the program shall restore the terminal.
+@*
+Rationale: A broken terminal loses the shell session.
+@*
+Source: CLD-NEED-001.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-040
+The program shall send a password only to the chosen server, to a subdomain of it over HTTPS, or, when the chosen server is at iCloud, to another iCloud host over HTTPS.
+@*
+Rationale: A redirect can point anywhere.
+@*
+Source: CLD-NEED-004.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-041
+The program shall take a video link from a server only when it uses HTTPS.
+@*
+Rationale: Other links can start programs.
+@*
+Source: CLD-NEED-004.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-042
+When a sign-in reply does not carry the state that the program sent, the program shall refuse it.
+@*
+Rationale: Another page could inject a sign-in.
+@*
+Source: CLD-NEED-004.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-043
+When the program takes over data from its earlier name, it shall not change the old files.
+@*
+Rationale: The old program may still be in use.
+@*
+Source: CLD-NEED-004.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-044
+The program shall keep passwords and sign-in tokens in the system keyring only.
+@*
+Rationale: Files are copied and backed up.
+@*
+Source: CLD-NEED-004.  Priority: mandatory.  Method: inspection.  Status: implemented.
+@item CLD-SRS-050
+In accessible mode, the program shall read commands and write answers as lines, without redrawing the screen.
+@*
+Rationale: A screen reader reads new lines once.
+@*
+Source: CLD-NEED-005.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-051
+Each built-in theme shall give text a contrast of at least 4.5 to 1.
+@*
+Rationale: Standard §11 and WCAG 2.2 AA.
+@*
+Source: CLD-NEED-005.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-052
+When NO_COLOR is set and the chosen theme does not name a variant, the program shall use a theme that has only the terminal's colors.
+@*
+Rationale: The user asked for no color.
+@*
+Source: CLD-NEED-005.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-053
+The program shall choose its theme in the order that Standard §11.6 defines.
+@*
+Rationale: The system setting applies to every program.
+@*
+Source: CLD-NEED-005.  Priority: expected.  Method: test.  Status: verified.
+@item CLD-SRS-054
+A screen reader shall read every answer of accessible mode in the order shown.
+@*
+Rationale: Only a screen reader can show this.
+@*
+Source: CLD-NEED-005.  Priority: mandatory.  Method: inspection.  Status: implemented.
+@item CLD-SRS-060
+When a download does not match its checksum, the program shall not install it.
+@*
+Rationale: A damaged or changed file must not run.
+@*
+Source: CLD-NEED-006.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-061
+The program shall offer only a release that is newer than itself and is not a pre-release.
+@*
+Rationale: A downgrade or a test build surprises the user.
+@*
+Source: CLD-NEED-006.  Priority: expected.  Method: test.  Status: verified.
+@item CLD-SRS-062
+The program shall take updates from this project's repository only.
+@*
+Rationale: Another source would replace this program.
+@*
+Source: CLD-NEED-006.  Priority: mandatory.  Method: test.  Status: verified.
+@item CLD-SRS-063
+The program shall unpack a download in a new folder that only the user can read.
+@*
+Rationale: Another user could swap the file.
+@*
+Source: CLD-NEED-006.  Priority: mandatory.  Method: test.  Status: verified.
+@end table

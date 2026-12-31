@@ -153,6 +153,7 @@ URL;VALUE=URI:https://dentist.example/visit\r\nORGANIZER;CN=Dr Tooth:mailto:toot
 ATTENDEE;CN=Me;ROLE=REQ-PARTICIPANT;RSVP=TRUE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com\r\n\
 BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT30M\r\nDESCRIPTION:Reminder\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 
+// Verifies: CLD-SRS-012
 #[test]
 fn editing_keeps_what_a_phone_stored() {
     let Some(cal) = Calendar::new("phone") else { return };

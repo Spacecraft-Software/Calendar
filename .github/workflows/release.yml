@@ -29,6 +29,7 @@ jobs:
       - name: Package
         run: |
           mkdir dist
+          TRACE_OUT="$PWD/dist/traceability.md" cargo test --locked --test trace
           cp target/release/calendar packaging/calendar.desktop LICENSE README.md dist/
           cp LICENSES/MIT.txt dist/LICENSE.MIT
           cp docs/logo/calendar.svg dist/calendar.svg

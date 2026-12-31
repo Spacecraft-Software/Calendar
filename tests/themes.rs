@@ -43,6 +43,7 @@ fn omarchy_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+// Verifies: CLD-SRS-051
 #[test]
 fn every_builtin_theme_passes() {
     let mut bad = Vec::new();

@@ -48,6 +48,7 @@ fn range(events: &[Event], from: &str, to: &str) -> Vec<Occurrence> {
     expand(events, utc(from), utc(to), NY)
 }
 
+// Verifies: CLD-SRS-001
 #[test]
 fn weekly_keeps_wall_time_across_dst() {
     let e = ev("w", "2026-10-26 09:00", "2026-10-26 10:00", "America/New_York", Some("FREQ=WEEKLY"));
@@ -58,6 +59,7 @@ fn weekly_keeps_wall_time_across_dst() {
     assert_eq!(o[1].start, utc("2026-11-02 14:00"));
 }
 
+// Verifies: CLD-SRS-001
 #[test]
 fn new_york_event_shows_right_in_dubai() {
     let e = ev("ny", "2026-11-05 09:00", "2026-11-05 10:00", "America/New_York", None);
@@ -65,6 +67,7 @@ fn new_york_event_shows_right_in_dubai() {
     assert_eq!(local_starts(&o, DUBAI), ["2026-11-05 18:00"]);
 }
 
+// Verifies: CLD-SRS-001
 #[test]
 fn europe_and_us_change_on_different_weeks() {
     // Berlin leaves summer time Oct 25, New York Nov 1: 15:00 Berlin is
@@ -75,6 +78,7 @@ fn europe_and_us_change_on_different_weeks() {
     assert_eq!(local_starts(&o, BERLIN), ["2026-10-19 15:00", "2026-10-26 15:00", "2026-11-02 15:00"]);
 }
 
+// Verifies: CLD-SRS-001
 #[test]
 fn daily_at_0230_jumps_past_spring_gap() {
     let e = ev("g", "2026-03-07 02:30", "2026-03-07 03:00", "America/New_York", Some("FREQ=DAILY;COUNT=3"));
@@ -92,6 +96,7 @@ fn exdate_rdate_and_until_date_only() {
     assert_eq!(local_starts(&o, NY), ["2026-11-02 09:00", "2026-11-04 09:00", "2026-11-05 09:00", "2026-11-08 12:00"]);
 }
 
+// Verifies: CLD-SRS-002
 #[test]
 fn monthly_31st_skips_short_months_and_last_friday() {
     let e = ev("m", "2026-01-31 08:00", "2026-01-31 09:00", "America/New_York", Some("FREQ=MONTHLY;COUNT=4"));
@@ -103,6 +108,7 @@ fn monthly_31st_skips_short_months_and_last_friday() {
     assert_eq!(local_starts(&o, NY), ["2026-10-30 17:00", "2026-11-27 17:00", "2026-12-25 17:00"]);
 }
 
+// Verifies: CLD-SRS-002
 #[test]
 fn leap_day_yearly() {
     let mut e = ev("l", "2028-02-29 00:00", "2028-03-01 00:00", "", Some("FREQ=YEARLY;COUNT=2"));
@@ -112,6 +118,7 @@ fn leap_day_yearly() {
     assert_eq!(days, [d("2028-02-29"), d("2032-02-29")]);
 }
 
+// Verifies: CLD-SRS-004
 #[test]
 fn all_day_multi_day_covers_each_day_in_any_zone() {
     let mut e = ev("trip", "2026-11-06 00:00", "2026-11-09 00:00", "", None);
@@ -169,6 +176,7 @@ fn titles(o: &[Occurrence], events: &[Event]) -> Vec<String> {
 const FROM: &str = "2026-11-01 00:00";
 const TO: &str = "2027-01-01 00:00";
 
+// Verifies: CLD-SRS-003
 #[test]
 fn edit_this_only_changes_one() {
     let mut s = store_with(&series());
@@ -190,6 +198,7 @@ fn edit_this_only_changes_one() {
     assert_eq!(after.len(), 2);
 }
 
+// Verifies: CLD-SRS-003
 #[test]
 fn edit_following_splits_and_keeps_count() {
     let mut s = store_with(&series());
@@ -217,6 +226,7 @@ fn edit_following_splits_and_keeps_count() {
     assert_eq!(titles(&o, &after), ["s", "s", "new time", "new time", "special", "new time"]);
 }
 
+// Verifies: CLD-SRS-003
 #[test]
 fn edit_all_moves_weekday_and_overrides() {
     let mut s = store_with(&series());
@@ -232,6 +242,7 @@ fn edit_all_moves_weekday_and_overrides() {
     assert_eq!(o.len(), 6);
 }
 
+// Verifies: CLD-SRS-003
 #[test]
 fn delete_scopes() {
     let base = series();
@@ -251,6 +262,7 @@ fn delete_scopes() {
     assert!(after.is_empty());
 }
 
+// Verifies: CLD-SRS-003
 #[test]
 fn delete_following_all_day_and_floating_until() {
     let mut e = ev("a", "2026-11-02 00:00", "2026-11-03 00:00", "", Some("FREQ=DAILY"));

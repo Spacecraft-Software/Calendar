@@ -1108,6 +1108,7 @@ pub fn tree() -> clap::Command {
 mod tests {
     use super::*;
 
+    // Verifies: CLD-SRS-028
     #[test]
     fn invite_text_cannot_drive_the_terminal() {
         assert_eq!(plain("Lunch\x1b]0;pwned\x07 \x1b[2J\rTeam"), "Lunch ]0;pwned   [2J Team");
