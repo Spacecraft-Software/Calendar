@@ -18,7 +18,7 @@ MVP: M0–M6 — Spacecraft Software edition of Calinator
 
 - [x] P-007 REUSE layout and SPDX headers
 - [x] P-008 NOTICE, CONTRIBUTING, SECURITY, AGENTS.md, SKILL.md
-- [ ] P-009 Confirm the assurance category (maintainer)
+- [x] P-009 Confirm the assurance category: B (maintainer, 2026-12-31)
 
 ## M3 — Command line
 
@@ -40,4 +40,9 @@ MVP: M0–M6 — Spacecraft Software edition of Calinator
 - [x] P-016 Guix, Nix and Arch package files
 - [x] P-017 CI gates for licenses, line ends, shell and release tests
 - [ ] P-018 Put source hashes in the package files at the first release
-- [ ] P-019 (optional) Assurance records of Standard §20–§26
+## M7 — Category B records
+
+- [ ] P-019 Requirements (Texinfo) and a traceability matrix in CI (Standard §20, §21)
+- [ ] P-020 Resource budgets and public interface document (§22, §23)
+- [ ] P-021 Trust-path dependency review and an SBOM per release (§24)
+- [ ] P-022 Baselines, anomaly records and COMPLIANCE.md (§19.5, §25)
