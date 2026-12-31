@@ -46,3 +46,4 @@ MVP: M0–M6 — Spacecraft Software edition of Calinator
 - [ ] P-020 Resource budgets and public interface document (§22, §23)
 - [ ] P-021 Trust-path dependency review and an SBOM per release (§24)
 - [ ] P-022 Baselines, anomaly records and COMPLIANCE.md (§19.5, §25)
+- [ ] P-023 Category A evidence for credentials and installation: fuzzing, every direct dependency
