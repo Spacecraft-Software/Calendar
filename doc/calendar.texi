@@ -103,7 +103,7 @@ any CalDAV server, or a folder that vdirsyncer keeps.  Passwords and sign-ins
 are kept in the system keyring.
 
 Google and Microsoft sign-in use the app registrations of the original
-Calendar project (Manookian LLC).  To use your own registrations, set
+Calinator project (Manookian LLC).  To use your own registrations, set
 @env{CALENDAR_GOOGLE_CLIENT_ID}, @env{CALENDAR_GOOGLE_CLIENT_SECRET} and
 @env{CALENDAR_MICROSOFT_CLIENT_ID}.
 

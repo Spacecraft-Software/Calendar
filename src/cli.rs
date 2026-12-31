@@ -1049,16 +1049,23 @@ fn daemon(db: &Path, custom_db: bool, install: bool, uninstall: bool, dry_run: b
     Ok(Done::new(json!({"action": action, "message": message}), message))
 }
 
-/// The database a command works on.
-pub fn db_path(global: &Global) -> PathBuf {
+/// The database a command works on. Unless `--dry-run`, the calendar and
+/// settings from the old name are copied over the first time.
+pub fn db_path(global: &Global) -> std::result::Result<PathBuf, Fail> {
+    if !global.dry_run {
+        crate::legacy::copy_config(&crate::settings::config_path());
+    }
+    if let Some(db) = &global.db {
+        return Ok(db.clone());
+    }
     let folder = if global.dry_run { crate::store::data_path } else { crate::store::data_dir };
-    global.db.clone().unwrap_or_else(|| crate::legacy::database(folder().join("calendar.db"), global.dry_run))
+    crate::legacy::database(folder().join("calendar.db"), global.dry_run).map_err(|e| Fail::from(Text(e)))
 }
 
 /// Runs one headless command. The app, `update`, `schema`, `describe` and
 /// `mcp` are started by the program itself.
 pub fn execute(global: &Global, command: &Command) -> Result {
-    let db = db_path(global);
+    let db = db_path(global)?;
     let dry = global.dry_run;
     match command {
         Command::Agenda { days } => agenda(&Ctx::open(&db, dry)?, *days),

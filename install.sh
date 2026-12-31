@@ -42,7 +42,7 @@ else
     Linux-x86_64) ;;
     Darwin-*) ASSET="calendar-universal-macos.tar.gz" ;;
     *) fail "release builds are Linux x86_64 and macOS only; build from a source checkout instead:
-  git clone https://github.com/$REPO && cd calendar && ./install.sh" ;;
+  git clone https://github.com/$REPO calendar && cd calendar && ./install.sh" ;;
   esac
   URL="https://github.com/$REPO/releases/latest/download/$ASSET"
   say "Downloading $URL"

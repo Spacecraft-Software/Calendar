@@ -60,7 +60,7 @@ pub fn run(db: &Path, preview: bool) -> Vec<Check> {
     }
     for a in &accounts {
         // A folder account has no secret: vdirsyncer signs in to the server.
-        let secret = if a.kind == crate::accounts::Kind::Vdir { Ok(Some(String::new())) } else { crate::accounts::get_secret(&a.id) };
+        let secret = if a.kind == crate::accounts::Kind::Vdir { Ok(Some(String::new())) } else { crate::accounts::peek_secret(&a.id) };
         let (ok, detail) = match (&a.error, secret) {
             (_, Err(e)) => (false, e),
             (_, Ok(None)) => (false, "password missing from the keyring; add the account again".into()),

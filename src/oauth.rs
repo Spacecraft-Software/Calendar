@@ -107,7 +107,7 @@ pub fn google_app() -> OAuthApp {
     }
 }
 
-/// Calendar's Microsoft app (Entra app registration "Calendar", tenant
+/// Upstream's Microsoft app (Entra app registration "Calinator", tenant
 /// Manookian LLC): a public client, so there is no secret; PKCE protects the
 /// sign-in. Any work, school or personal Microsoft account can sign in.
 const MICROSOFT_CLIENT_ID: &str = "b74f95f4-9dd6-4398-b0e6-bc595cbdd34b";

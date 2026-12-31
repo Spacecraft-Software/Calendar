@@ -21,18 +21,18 @@ source=("calendar-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 build() {
-  cd "calendar-$pkgver"
+  cd "$srcdir"/[Cc]alendar-*/
   cargo build --release --locked -p calendar
   makeinfo doc/calendar.texi -o calendar.info
 }
 
 check() {
-  cd "calendar-$pkgver"
+  cd "$srcdir"/[Cc]alendar-*/
   cargo test --locked --workspace
 }
 
 package() {
-  cd "calendar-$pkgver"
+  cd "$srcdir"/[Cc]alendar-*/
   install -Dm755 target/release/calendar "$pkgdir/usr/bin/calendar"
   install -Dm644 calendar.info "$pkgdir/usr/share/info/calendar.info"
   install -Dm644 packaging/calendar.desktop "$pkgdir/usr/share/applications/calendar.desktop"

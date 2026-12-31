@@ -112,6 +112,14 @@ pub fn get_secret(account_id: &str) -> Result<Option<String>, String> {
     Ok(old)
 }
 
+/// Like [`get_secret`], but writes nothing: for checks and previews.
+pub fn peek_secret(account_id: &str) -> Result<Option<String>, String> {
+    match read_secret(SERVICE, account_id)? {
+        Some(value) => Ok(Some(value)),
+        None => read_secret(crate::legacy::NAME, account_id),
+    }
+}
+
 fn read_secret(service: &str, account_id: &str) -> Result<Option<String>, String> {
     match entry(service, account_id)?.get_password() {
         Ok(value) => Ok(Some(value)),

@@ -278,6 +278,60 @@ fn the_calendar_from_the_old_name_is_taken_over() {
     assert_eq!(std::fs::read(&old_db).unwrap(), before, "the old file was changed");
 }
 
+#[test]
+fn the_first_runs_can_start_together() {
+    let home = Home::new("together");
+    let old = home.0.join("data/calinator");
+    let old_config = home.0.join("conf/calinator");
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::create_dir_all(&old_config).unwrap();
+    std::fs::write(old_config.join("config.toml"), "clock_24h = true\n").unwrap();
+    let run = |args: &[&str]| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_calendar"));
+        c.env("XDG_DATA_HOME", home.0.join("data"))
+            .env("XDG_CONFIG_HOME", home.0.join("conf"))
+            // Set but empty: the same as not set.
+            .env("CALENDAR_CONFIG", "")
+            .env_remove("CALINATOR_CONFIG")
+            .args(args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        c
+    };
+    let db = old.join("calinator.db");
+    assert!(run(&["event", "create", "lunch", "tomorrow", "--db"]).arg(&db).output().unwrap().status.success());
+    let _ = std::fs::remove_dir_all(home.0.join("conf/calendar"));
+
+    let all: Vec<_> = (0..8).map(|_| run(&["event", "list"]).spawn().unwrap()).collect();
+    for child in all {
+        let o = child.wait_with_output().unwrap();
+        let v: Value = serde_json::from_slice(&o.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&o.stderr)));
+        assert_eq!(v["data"].as_array().unwrap().len(), 1);
+    }
+    let left: Vec<_> = std::fs::read_dir(home.0.join("data/calendar")).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert!(!left.iter().any(|n| n.to_string_lossy().contains("part-")), "{left:?}");
+    assert_eq!(std::fs::read_to_string(home.0.join("conf/calendar/config.toml")).unwrap(), "clock_24h = true\n");
+}
+
+#[test]
+fn a_failed_copy_stops_and_leaves_the_old_calendar_alone() {
+    let home = Home::new("nocopy");
+    std::fs::create_dir_all(home.0.join("calinator")).unwrap();
+    let db = home.0.join("calinator/calinator.db");
+    home.json(&["event", "create", "lunch", "--db", db.to_str().unwrap()]);
+    let before = std::fs::read(&db).unwrap();
+    // A file where the new folder goes: the copy cannot be made.
+    std::fs::write(home.0.join("calendar"), "").unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_calendar"))
+        .env("CALENDAR_CONFIG", home.0.join("config.toml"))
+        .env("XDG_DATA_HOME", &home.0)
+        .args(["event", "create", "dinner"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(std::fs::read(&db).unwrap(), before);
+}
+
 /// Standard §3.2.2: a build with overflow checks off must say so.
 #[test]
 fn overflow_checks_are_on() {

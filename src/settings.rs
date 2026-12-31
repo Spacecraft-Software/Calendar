@@ -184,12 +184,9 @@ impl Settings {
 
     /// `None` when there is no config file.
     pub fn from_file() -> Option<Result<Self, String>> {
-        let mut path = config_path();
-        // Until this program writes its own, the old name's file is read.
-        if !path.exists() && crate::legacy::env("CALENDAR_CONFIG").is_none() {
-            let old = path.parent().and_then(std::path::Path::parent).map(|base| base.join(crate::legacy::NAME).join("config.toml"));
-            path = old.filter(|p| p.exists()).unwrap_or(path);
-        }
+        let path = config_path();
+        // Until it is copied, the old name's file is read.
+        let path = crate::legacy::old_config(&path).unwrap_or(path);
         let text = std::fs::read_to_string(&path).ok()?;
         Some(Self::from_toml(&text).map_err(|e| format!("{}: {e}", path.display())))
     }

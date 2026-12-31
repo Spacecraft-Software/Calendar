@@ -91,7 +91,7 @@ fn bad(e: serde_json::Error) -> rusqlite::Error {
 
 impl Store {
     pub fn open_default() -> Result<Self> {
-        Self::open(&crate::legacy::database(data_dir().join("calendar.db"), false))
+        Self::open(&data_dir().join("calendar.db"))
     }
 
     pub fn open(path: &std::path::Path) -> Result<Self> {
@@ -116,22 +116,15 @@ impl Store {
         Self::init(copy)
     }
 
-    /// Copies the calendar file at `from` to a new file at `to`. The copy is
-    /// built beside `to` and moved into place, so a half copy is never used.
+    /// Writes a copy of the calendar file at `from` to `to`, replacing it.
     pub fn copy_to(from: &std::path::Path, to: &std::path::Path) -> std::result::Result<(), String> {
-        let text = |e: &dyn std::fmt::Display| e.to_string();
-        let part = to.with_extension("db-part");
-        let _ = std::fs::remove_file(&part);
-        {
-            let file = Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| text(&e))?;
-            file.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| text(&e))?;
-            let mut copy = Connection::open(&part).map_err(|e| text(&e))?;
-            private(&part);
-            Backup::new(&file, &mut copy)
-                .and_then(|b| b.run_to_completion(i32::MAX, std::time::Duration::from_millis(50), None))
-                .map_err(|e| text(&e))?;
-        }
-        std::fs::rename(&part, to).map_err(|e| text(&e))
+        let text = |e: rusqlite::Error| e.to_string();
+        let _ = std::fs::remove_file(to);
+        let file = Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(text)?;
+        file.busy_timeout(std::time::Duration::from_secs(5)).map_err(text)?;
+        let mut copy = Connection::open(to).map_err(text)?;
+        private(to);
+        Backup::new(&file, &mut copy).and_then(|b| b.run_to_completion(i32::MAX, std::time::Duration::from_millis(50), None)).map_err(text)
     }
 
     pub fn open_in_memory() -> Result<Self> {

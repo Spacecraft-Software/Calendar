@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/Spacecraft-Software/Calendar/main/i
 **From source:**
 
 ```bash
-git clone https://github.com/Spacecraft-Software/Calendar && cd calendar && ./install.sh
+git clone https://github.com/Spacecraft-Software/Calendar calendar && cd calendar && ./install.sh
 ```
 
 **Nix with flakes** on x86_64 or aarch64 Linux. Run directly from GitHub:

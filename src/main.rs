@@ -94,7 +94,7 @@ fn accessible(global: &Global) -> bool {
 }
 
 fn app(global: &Global, open: Option<String>) -> Result<(), Fail> {
-    let db = cli::db_path(global);
+    let db = cli::db_path(global)?;
     let linear = accessible(global);
     let tty = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
     let mono = global.no_color || global.color.as_deref() == Some("never");
